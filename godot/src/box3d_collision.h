@@ -207,9 +207,8 @@ public:
 	static Dictionary collide_triangle_and_capsule(const PackedVector3Array &p_triangle,
 			const Vector3 &p_center_b1, const Vector3 &p_center_b2, double p_radius_b,
 			const Transform3D &p_transform_b);
-	// triangle_flags is a b3MeshEdgeFlags mask (types.h:2104-2122) marking which
-	// of the triangle's edges are concave; 0 treats every edge as convex, which
-	// is right for a lone triangle. enable_speculative keeps points that are
+	// triangle_flags is ignored since upstream #212 dropped it from
+	// b3CollideTriangleAndHull; kept for script compatibility. enable_speculative keeps points that are
 	// close but not touching, as the solver does.
 	static Dictionary collide_triangle_and_hull(const PackedVector3Array &p_triangle,
 			const PackedVector3Array &p_points_b, const Transform3D &p_transform_b,

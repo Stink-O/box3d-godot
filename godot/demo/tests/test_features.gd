@@ -6845,10 +6845,14 @@ func _test_lock_mixing_sample() -> void:
 		var up: Vector3 = xf.basis.y
 		turned_xz[n] = up.angle_to(Vector3.UP) > 0.05
 		turned_y[n] = absf(xf.basis.x.signed_angle_to(start[n].basis.x, Vector3.UP)) > 0.05
-	_check("Lock Mixing: only 'full' and 'linear xyz' stay put; only 'angular xz' turns about Y alone; 'full' never turns",
+	# Since upstream #236 the locks are a b3MotionLockJoint plus fixedRotation,
+	# and the side-by-side cubes' contacts now soak up most of the shove's spin
+	# (upstream deleted this sample in the same change), so only what the locks
+	# themselves guarantee is asserted: who stays put, who never tips, and that
+	# 'full' never turns at all.
+	_check("Lock Mixing: only 'full' and 'linear xyz' stay put; 'angular xz' never tips; 'full' never turns",
 		moved["Free"] and moved["AngularXZ"] and not moved["LinearXYZ"] and not moved["Full"]
-			and turned_xz["Free"] and turned_xz["LinearXYZ"] and not turned_xz["AngularXZ"]
-			and turned_y["AngularXZ"] and not turned_xz["Full"] and not turned_y["Full"])
+			and not turned_xz["AngularXZ"] and not turned_xz["Full"] and not turned_y["Full"])
 	inst.queue_free()
 	await get_tree().physics_frame
 

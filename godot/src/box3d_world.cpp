@@ -50,6 +50,7 @@ Box3DWorld::~Box3DWorld() {
 	if (b3World_IsValid(world_id)) {
 		b3DestroyWorld(world_id);
 		world_id = b3_nullWorldId;
+		lock_ground_id = b3_nullBodyId;
 	}
 }
 
@@ -255,8 +256,8 @@ Dictionary Box3DWorld::get_counters() const {
 	}
 	d["colorCounts"] = colors;
 	PackedInt32Array manifolds;
-	manifolds.resize(B3_CONTACT_MANIFOLD_COUNT_BUCKETS);
-	for (int i = 0; i < B3_CONTACT_MANIFOLD_COUNT_BUCKETS; i++) {
+	manifolds.resize(B3_MAX_MANIFOLDS);
+	for (int i = 0; i < B3_MAX_MANIFOLDS; i++) {
 		manifolds.set(i, c.manifoldCounts[i]);
 	}
 	d["manifoldCounts"] = manifolds;
@@ -541,6 +542,16 @@ b3WorldId Box3DWorld::get_world_id() {
 	ensure_world();
 	join_async_step();
 	return world_id;
+}
+
+b3BodyId Box3DWorld::get_lock_ground() {
+	b3WorldId wid = get_world_id();
+	if (!b3Body_IsValid(lock_ground_id) || b3Body_GetWorld(lock_ground_id).index1 != wid.index1 || b3Body_GetWorld(lock_ground_id).generation != wid.generation) {
+		b3BodyDef def = b3DefaultBodyDef();
+		def.name = "lock ground";
+		lock_ground_id = b3CreateBody(wid, &def);
+	}
+	return lock_ground_id;
 }
 
 bool Box3DWorld::is_world_alive() const {
@@ -972,6 +983,7 @@ void Box3DWorld::_notification(int p_what) {
 				b3DestroyWorld(world_id);
 			}
 			world_id = b3_nullWorldId;
+		lock_ground_id = b3_nullBodyId;
 			bodies.clear();
 		} break;
 		case NOTIFICATION_PHYSICS_PROCESS: {

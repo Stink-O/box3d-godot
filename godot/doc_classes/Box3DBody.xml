@@ -616,22 +616,22 @@
 			Velocity is scaled down by this much each second, independent of any contact. Use it for drag, not for stopping bodies -- prefer [member friction] for that.
 		</member>
 		<member name="lock_angular_x" type="bool" setter="set_lock_angular_x" getter="get_lock_angular_x" default="false">
-			Prevents the solver from rotating the body about the world X axis.
+			Prevents the solver from rotating the body about the world X axis. Lock all three angular axes for fixed rotation (a zero inverse inertia), or exactly two to leave one free spin axis. Locking a single rotation axis is not supported by Box3D and is ignored with a warning.
 		</member>
 		<member name="lock_angular_y" type="bool" setter="set_lock_angular_y" getter="get_lock_angular_y" default="false">
-			Prevents the solver from rotating the body about the world Y axis.
+			Prevents the solver from rotating the body about the world Y axis. Lock all three angular axes for fixed rotation (a zero inverse inertia), or exactly two to leave one free spin axis. Locking a single rotation axis is not supported by Box3D and is ignored with a warning.
 		</member>
 		<member name="lock_angular_z" type="bool" setter="set_lock_angular_z" getter="get_lock_angular_z" default="false">
-			Prevents the solver from rotating the body about the world Z axis.
+			Prevents the solver from rotating the body about the world Z axis. Lock all three angular axes for fixed rotation (a zero inverse inertia), or exactly two to leave one free spin axis. Locking a single rotation axis is not supported by Box3D and is ignored with a warning.
 		</member>
 		<member name="lock_linear_x" type="bool" setter="set_lock_linear_x" getter="get_lock_linear_x" default="false">
-			Prevents the solver from moving the body along the world X axis.
+			Prevents the solver from moving the body along the world X axis. Linear locks hold the body's centre of mass to the position it had when the lock was applied (or at its last [method teleport]); they are carried by an internal motion lock joint.
 		</member>
 		<member name="lock_linear_y" type="bool" setter="set_lock_linear_y" getter="get_lock_linear_y" default="false">
-			Prevents the solver from moving the body along the world Y axis.
+			Prevents the solver from moving the body along the world Y axis. Linear locks hold the body's centre of mass to the position it had when the lock was applied (or at its last [method teleport]); they are carried by an internal motion lock joint.
 		</member>
 		<member name="lock_linear_z" type="bool" setter="set_lock_linear_z" getter="get_lock_linear_z" default="false">
-			Prevents the solver from moving the body along the world Z axis.
+			Prevents the solver from moving the body along the world Z axis. Linear locks hold the body's centre of mass to the position it had when the lock was applied (or at its last [method teleport]); they are carried by an internal motion lock joint.
 		</member>
 		<member name="mesh_indices" type="PackedInt32Array" setter="set_mesh_indices" getter="get_mesh_indices" default="PackedInt32Array()">
 			Triangle indices into [member mesh_vertices], three per triangle, for a [constant MESH] collider built from raw data.

@@ -45,6 +45,10 @@ class Box3DWorld : public Node3D {
 
 private:
 	b3WorldId world_id = b3_nullWorldId;
+	// Static, shapeless body that Box3DBody motion locks anchor their
+	// b3MotionLockJoint to (upstream #236 turned body locks into a joint).
+	// Created on first use; dies with the world.
+	b3BodyId lock_ground_id = b3_nullBodyId;
 	Vector3 gravity = Vector3(0, -9.8f, 0);
 	int substep_count = 4;
 	bool auto_step = true;
@@ -336,6 +340,8 @@ public:
 
 	// Internal: returns a valid world id, creating the world on demand.
 	b3WorldId get_world_id();
+	// Internal: the static anchor body for motion lock joints (see above).
+	b3BodyId get_lock_ground();
 	bool is_world_alive() const;
 	void register_body(Box3DBody *p_body);
 	void unregister_body(Box3DBody *p_body);

@@ -633,8 +633,12 @@ Dictionary Box3DCollision::collide_triangle_and_hull(const PackedVector3Array &p
 	}
 	ManifoldScratch scratch;
 	b3SATCache cache = {};
+	// Upstream dropped the triangle edge flags from this call (#212, "Reduce
+	// ghosts"): ghost edges are now handled at mesh level, not per triangle.
+	// p_triangle_flags stays in the signature so existing scripts still parse.
+	(void)p_triangle_flags;
 	b3CollideTriangleAndHull(&scratch.manifold, MANIFOLD_CAPACITY, triangle[0], triangle[1], triangle[2],
-			p_triangle_flags, hull, &cache, p_enable_speculative);
+			hull, &cache, p_enable_speculative);
 	const Dictionary out = scratch.result();
 	b3DestroyHull(hull);
 	return out;

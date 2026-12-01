@@ -304,12 +304,7 @@ void Box3DBody::create_in_world() {
 	body_def.isBullet = continuous;
 	body_def.enableContactRecycling = contact_recycling;
 	body_def.allowFastRotation = allow_fast_rotation;
-	body_def.motionLocks.linearX = lock_linear_x;
-	body_def.motionLocks.linearY = lock_linear_y;
-	body_def.motionLocks.linearZ = lock_linear_z;
-	body_def.motionLocks.angularX = lock_angular_x;
-	body_def.motionLocks.angularY = lock_angular_y;
-	body_def.motionLocks.angularZ = lock_angular_z;
+	body_def.fixedRotation = lock_angular_x && lock_angular_y && lock_angular_z;
 	body_def.userData = this;
 	// Upstream copies the name into the world's name table, so this temporary
 	// only has to outlive the create call. It makes solver logs and upstream's
@@ -323,6 +318,8 @@ void Box3DBody::create_in_world() {
 	debug_enabled = b3Body_IsEnabled(body_id);
 
 	build_shapes();
+	// The lock joint anchors at the centre of mass, so it waits for the shapes.
+	apply_motion_locks();
 	world->register_body(this);
 }
 
@@ -1440,6 +1437,7 @@ void Box3DBody::destroy_body() {
 		b3DestroyBody(body_id);
 	}
 	body_id = b3_nullBodyId;
+	lock_joint_id = b3_nullJointId; // destroyed with the body
 	// Destroying the body destroyed its shapes, so no child may keep an id.
 	for (int i = 0; i < get_child_count(); ++i) {
 		Box3DCollisionShape *cs = Object::cast_to<Box3DCollisionShape>(get_child(i));
@@ -1510,6 +1508,9 @@ bool Box3DBody::recreate_shapes() {
 		node_scale = Vector3(1, 1, 1);
 	}
 	build_shapes();
+	if (has_motion_lock_joint()) {
+		apply_motion_locks();
+	}
 	return true;
 }
 
@@ -1517,14 +1518,67 @@ void Box3DBody::apply_motion_locks() {
 	if (!body_live()) {
 		return;
 	}
-	b3MotionLocks locks;
-	locks.linearX = lock_linear_x;
-	locks.linearY = lock_linear_y;
-	locks.linearZ = lock_linear_z;
-	locks.angularX = lock_angular_x;
-	locks.angularY = lock_angular_y;
-	locks.angularZ = lock_angular_z;
-	b3Body_SetMotionLocks(body_id, locks);
+	// Upstream #236 replaced b3MotionLocks with fixedRotation plus a
+	// b3MotionLockJoint (per-axis locks were buggy). This keeps the six world
+	// axis properties and maps them the way upstream's own samples do
+	// (samples/sample.cpp CreateMotionLock): all three angular locks are
+	// fixed rotation; two angular locks leave one free spin axis, which the
+	// joint's lockAngularXY expresses with its frame z aimed along that axis;
+	// linear locks are joint locks in world axes. The joint holds the body to
+	// a static anchor at its current centre of mass, so it is a position lock
+	// (the old locks only zeroed velocity): teleport() re-anchors it.
+	if (b3Joint_IsValid(lock_joint_id)) {
+		b3DestroyJoint(lock_joint_id, true);
+	}
+	lock_joint_id = b3_nullJointId;
+
+	const int angular_count = (int)lock_angular_x + (int)lock_angular_y + (int)lock_angular_z;
+	const bool fixed_rotation = angular_count == 3;
+	b3Body_SetFixedRotation(body_id, fixed_rotation);
+
+	b3MotionLockJointDef def = b3DefaultMotionLockJointDef();
+	def.lockLinearX = lock_linear_x;
+	def.lockLinearY = lock_linear_y;
+	def.lockLinearZ = lock_linear_z;
+	b3Quat frame_q = b3Quat_identity;
+	if (angular_count == 2) {
+		def.lockAngularXY = true;
+		if (!lock_angular_x) {
+			// Free spin about world X: frame z -> world X.
+			frame_q = b3MakeQuatFromAxisAngle(b3Vec3_axisY, 0.5f * B3_PI);
+			def.lockLinearX = lock_linear_z;
+			def.lockLinearZ = lock_linear_x;
+		} else if (!lock_angular_y) {
+			// Free spin about world Y: frame z -> world Y.
+			frame_q = b3MakeQuatFromAxisAngle(b3Vec3_axisX, -0.5f * B3_PI);
+			def.lockLinearY = lock_linear_z;
+			def.lockLinearZ = lock_linear_y;
+		}
+	} else if (angular_count == 1) {
+		// One locked rotation axis with two free has no Box3D equivalent any
+		// more; upstream removed it as unstable.
+		WARN_PRINT_ONCE("Box3DBody: locking a single rotation axis is not supported since Box3D replaced motion locks with a joint; lock two axes (one free spin axis) or all three.");
+	}
+	if (!def.lockLinearX && !def.lockLinearY && !def.lockLinearZ && !def.lockAngularXY) {
+		return;
+	}
+	if (world == nullptr) {
+		return;
+	}
+	b3BodyId ground = world->get_lock_ground();
+	def.base.bodyIdA = ground;
+	def.base.bodyIdB = body_id;
+	def.base.localFrameA.q = b3InvMulQuat(b3Body_GetRotation(ground), frame_q);
+	def.base.localFrameA.p = b3Body_GetLocalPoint(ground, b3Body_GetWorldCenter(body_id));
+	def.base.localFrameB.q = b3InvMulQuat(b3Body_GetRotation(body_id), frame_q);
+	def.base.localFrameB.p = b3Body_GetLocalCenter(body_id);
+	// userData stays null: this joint has no Box3DJoint node, and every path
+	// that maps a joint back to a node already skips null.
+	lock_joint_id = b3CreateMotionLockJoint(b3Body_GetWorld(body_id), &def);
+}
+
+bool Box3DBody::has_motion_lock_joint() const {
+	return b3Joint_IsValid(lock_joint_id);
 }
 
 void Box3DBody::sync_to_physics(double p_delta) {
@@ -2359,6 +2413,10 @@ void Box3DBody::teleport(const Transform3D &p_xform) {
 		b3Body_SetLinearVelocity(body_id, to_b3(Vector3()));
 		b3Body_SetAngularVelocity(body_id, to_b3(Vector3()));
 		b3Body_SetAwake(body_id, true);
+		// A motion lock joint holds a position, so move its anchor along.
+		if (has_motion_lock_joint()) {
+			apply_motion_locks();
+		}
 	}
 }
 

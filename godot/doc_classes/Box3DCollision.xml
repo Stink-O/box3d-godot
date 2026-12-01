@@ -111,7 +111,7 @@
 			<param index="4" name="enable_speculative" type="bool" default="true" />
 			<description>
 				The manifold between a single triangle and a convex hull.
-				[param triangle_flags] marks which of the triangle's edges are concave, as Box3D's mesh edge flags do; [code]0[/code] treats every edge as convex, which is right for a lone triangle. [param enable_speculative] keeps points that are close but not yet touching, as the solver does.
+				[param triangle_flags] is ignored: Box3D no longer takes per-triangle edge flags here (ghost edges are handled when colliding a whole mesh). It is kept so existing scripts still run. [param enable_speculative] keeps points that are close but not yet touching, as the solver does.
 			</description>
 		</method>
 		<method name="collide_triangle_and_sphere" qualifiers="static">
