@@ -144,5 +144,17 @@
 		<constant name="JOINT_WHEEL" value="8" enum="JointType">
 			See [Box3DWheelJoint].
 		</constant>
+		<constant name="JOINT_MOVER" value="9" enum="JointType">
+			See [Box3DMoverJoint].
+		</constant>
+		<constant name="JOINT_POGO" value="10" enum="JointType">
+			Box3D's pogo joint, the spring that holds a dynamic character mover above the ground. Used internally; there is no node for it.
+		</constant>
+		<constant name="JOINT_MOTION_LOCK" value="11" enum="JointType">
+			See [Box3DMotionLockJoint]. Also used internally for [member Box3DBody.lock_linear_x] and the other body locks.
+		</constant>
+		<constant name="JOINT_TIRE" value="12" enum="JointType">
+			Box3D's tire joint, a raycast wheel. Used internally; there is no node for it.
+		</constant>
 	</constants>
 </class>

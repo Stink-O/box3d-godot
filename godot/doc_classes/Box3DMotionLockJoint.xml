@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="Box3DMotionLockJoint" inherits="Box3DJoint" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Holds a body to the world, or to another body, along chosen axes.
+	</brief_description>
+	<description>
+		Restricts [member Box3DJoint.body_a] relative to [member Box3DJoint.body_b], or relative to the world when [member Box3DJoint.body_b] is empty (the usual case). The axes are this node's own: lock any of its three linear axes, and [member lock_angular_xy] to allow rotation only about its local Z axis.
+		Box3D added this joint to replace per-body motion locks, which were unstable for linear and partial angular locks. Typical uses: a body that can only slide on a rail (lock Y and Z), one held to a plane (lock Y), and 2D motion in a 3D world (lock Z and [member lock_angular_xy]).
+		The joint holds positions, not just velocities: a linear lock keeps the body on the line or plane through the point where the joint was created. To lock every rotation axis, use [member Box3DBody.lock_angular_x], [member Box3DBody.lock_angular_y] and [member Box3DBody.lock_angular_z] together instead, which give the body fixed rotation.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="lock_angular_xy" type="bool" setter="set_lock_angular_xy" getter="get_lock_angular_xy" default="false">
+			Allows rotation only about this node's local Z axis (the blue gizmo arrow).
+		</member>
+		<member name="lock_linear_x" type="bool" setter="set_lock_linear_x" getter="get_lock_linear_x" default="false">
+			Locks movement along this node's local X axis.
+		</member>
+		<member name="lock_linear_y" type="bool" setter="set_lock_linear_y" getter="get_lock_linear_y" default="false">
+			Locks movement along this node's local Y axis.
+		</member>
+		<member name="lock_linear_z" type="bool" setter="set_lock_linear_z" getter="get_lock_linear_z" default="false">
+			Locks movement along this node's local Z axis.
+		</member>
+	</members>
+</class>

@@ -122,6 +122,8 @@ func _ready() -> void:
 	await _test_arch_sample()
 	await _test_ragdoll_pile_sample()
 	await _test_lock_mixing_sample()
+	await _test_motion_lock_joint_sample()
+	await _test_mover_joint()
 	await _test_fixed_rotation_sample()
 	await _test_rolling_resistance_sample()
 	await _test_move_events_sample()
@@ -6855,6 +6857,84 @@ func _test_lock_mixing_sample() -> void:
 			and not turned_xz["AngularXZ"] and not turned_xz["Full"] and not turned_y["Full"])
 	inst.queue_free()
 	await get_tree().physics_frame
+
+
+## Motion Lock Joint (sample_joint.cpp, MotionLockJoint): kick every box
+## and each one moves only along the axes its joint leaves free.
+func _test_motion_lock_joint_sample() -> void:
+	var inst: Node = (load("res://samples/motion_lock_joint.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	await get_tree().physics_frame
+	var w := "Box3DWorld/"
+	var names := ["PointPoint", "PointLineX", "PointPlaneXZ", "PlanarXY"]
+	var start := {}
+	for n in names:
+		start[n] = (inst.get_node(w + n) as Box3DBody).global_transform
+	var lock: Box3DMotionLockJoint = inst.get_node(w + "PointPointLock")
+	_check("Motion Lock Joint: the joints are live motion lock joints",
+		lock.is_joint_valid() and lock.get_joint_type() == Box3DJoint.JOINT_MOTION_LOCK)
+	inst.activate()
+	for i in range(75):
+		await get_tree().physics_frame
+	var d := {}
+	for n in names:
+		d[n] = (inst.get_node(w + n) as Box3DBody).global_position - start[n].origin
+	var tol := 0.02
+	var pp: Vector3 = d["PointPoint"]
+	var lx: Vector3 = d["PointLineX"]
+	var pxz: Vector3 = d["PointPlaneXZ"]
+	var pxy: Vector3 = d["PlanarXY"]
+	var planar_z: Vector3 = (inst.get_node(w + "PlanarXY") as Box3DBody).global_transform.basis.z
+	_check("Motion Lock Joint: point stays put %s, line slides on X only %s, plane stays in XZ %s, planar stays in XY and spins only about Z %s"
+			% [pp, lx, pxz, pxy],
+		pp.length() < tol
+			and absf(lx.y) < tol and absf(lx.z) < tol and absf(lx.x) > 0.1
+			and absf(pxz.y) < tol and absf(pxz.x) > 0.1 and absf(pxz.z) > 0.1
+			and absf(pxy.z) < tol and absf(pxy.x) > 0.1 and planar_z.angle_to(Vector3.BACK) < 0.02)
+	for i in range(30):
+		await get_tree().physics_frame
+	var gap: float = inst.plank_gap()
+	_check("Motion Lock Joint: the 1 kg locked plank holds the 10 kg ball (gap %.3f m)" % gap,
+		gap > -0.05 and gap < 0.1)
+	# Live toggle: release PointPoint's Y lock and it falls.
+	var y0: float = (inst.get_node(w + "PointPoint") as Box3DBody).global_position.y
+	lock.lock_linear_y = false
+	for i in range(20):
+		await get_tree().physics_frame
+	_check("Motion Lock Joint: turning lock_linear_y off at runtime lets the box fall",
+		(inst.get_node(w + "PointPoint") as Box3DBody).global_position.y < y0 - 0.2
+			and not lock.lock_linear_y)
+	inst.queue_free()
+	await get_tree().physics_frame
+
+
+## Box3DMoverJoint: in zero gravity a mover joint to the world drives the body
+## to its target velocity, and a runtime change of target is followed.
+func _test_mover_joint() -> void:
+	var world := Box3DWorld.new()
+	world.gravity = Vector3.ZERO
+	add_child(world)
+	var body := Box3DBody.new()
+	body.name = "Mover"
+	body.linear_damping = 0.0
+	world.add_child(body)
+	var joint := Box3DMoverJoint.new()
+	joint.body_a = NodePath("../Mover")
+	joint.linear_velocity = Vector3(2, 0, 0)
+	joint.max_force = 10000.0
+	world.add_child(joint)
+	for i in range(10):
+		await get_tree().physics_frame
+	var v1 := body.get_linear_velocity()
+	joint.linear_velocity = Vector3(0, 0, -1)
+	for i in range(10):
+		await get_tree().physics_frame
+	var v2 := body.get_linear_velocity()
+	_check("Box3DMoverJoint drives the body to its target velocity %s then %s (type %d)"
+			% [v1, v2, joint.get_joint_type()],
+		joint.get_joint_type() == Box3DJoint.JOINT_MOVER
+			and v1.distance_to(Vector3(2, 0, 0)) < 0.05 and v2.distance_to(Vector3(0, 0, -1)) < 0.05)
+	world.free()
 
 
 ## Fixed Rotation (sample_bodies.cpp:1242-1289): the rotation-locked capsule

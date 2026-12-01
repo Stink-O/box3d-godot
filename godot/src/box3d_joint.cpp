@@ -534,6 +534,10 @@ void Box3DJoint::_bind_methods() {
 	BIND_ENUM_CONSTANT(JOINT_SPHERICAL);
 	BIND_ENUM_CONSTANT(JOINT_WELD);
 	BIND_ENUM_CONSTANT(JOINT_WHEEL);
+	BIND_ENUM_CONSTANT(JOINT_MOVER);
+	BIND_ENUM_CONSTANT(JOINT_POGO);
+	BIND_ENUM_CONSTANT(JOINT_MOTION_LOCK);
+	BIND_ENUM_CONSTANT(JOINT_TIRE);
 }
 
 // ---------------------------------------------------------------------------
@@ -2218,4 +2222,115 @@ void Box3DMotorJoint::_bind_methods() {
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "angular_hertz", PROPERTY_HINT_RANGE, "0,60,0.1,or_greater,suffix:Hz"), "set_angular_hertz", "get_angular_hertz");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "angular_damping", PROPERTY_HINT_RANGE, "0,10,0.01,or_greater"), "set_angular_damping", "get_angular_damping");
 	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "max_spring_torque", PROPERTY_HINT_RANGE, torque_range("0,100000,1,or_greater")), "set_max_spring_torque", "get_max_spring_torque");
+}
+
+// ---------------------------------------------------------------------------
+// Box3DMotionLockJoint
+// ---------------------------------------------------------------------------
+
+b3JointId Box3DMotionLockJoint::create_specific(b3WorldId p_world, b3BodyId p_a, b3BodyId p_b,
+		const Transform3D &p_xf_a, const Transform3D &p_xf_b, const Transform3D &p_joint) {
+	b3MotionLockJointDef def = b3DefaultMotionLockJointDef();
+	// Upstream measures this joint in body A's frame and acts on body B, so
+	// the reference (body_b, or the world anchor when it is empty) goes in A
+	// and the node's own body_a is the one being locked.
+	def.base.bodyIdA = p_b;
+	def.base.bodyIdB = p_a;
+	def.base.localFrameA = local_frame(p_xf_b, p_joint);
+	def.base.localFrameB = local_frame(p_xf_a, p_joint);
+	def.base.collideConnected = collide_connected;
+	apply_base_def(def.base);
+	def.lockLinearX = lock_linear_x;
+	def.lockLinearY = lock_linear_y;
+	def.lockLinearZ = lock_linear_z;
+	def.lockAngularXY = lock_angular_xy;
+	return b3CreateMotionLockJoint(p_world, &def);
+}
+
+void Box3DMotionLockJoint::collect_type_warnings(PackedStringArray &p_warnings) const {
+	if (!lock_linear_x && !lock_linear_y && !lock_linear_z && !lock_angular_xy) {
+		p_warnings.push_back("Nothing is locked, so this joint has no effect.\nTurn on at least one lock.");
+	}
+}
+
+#define B3_LOCK_SETTER(m_name, m_axis_call)                  \
+	void Box3DMotionLockJoint::set_##m_name(bool p_v) {      \
+		m_name = p_v;                                        \
+		if (joint_live()) {                                  \
+			m_axis_call;                                     \
+			wake_bodies();                                   \
+		}                                                    \
+		refresh_warnings();                                  \
+	}                                                        \
+	bool Box3DMotionLockJoint::get_##m_name() const { return m_name; }
+
+B3_LOCK_SETTER(lock_linear_x, b3MotionLockJoint_EnableLinearLock(joint_id, 0, p_v))
+B3_LOCK_SETTER(lock_linear_y, b3MotionLockJoint_EnableLinearLock(joint_id, 1, p_v))
+B3_LOCK_SETTER(lock_linear_z, b3MotionLockJoint_EnableLinearLock(joint_id, 2, p_v))
+B3_LOCK_SETTER(lock_angular_xy, b3MotionLockJoint_EnableAngularLock(joint_id, p_v))
+#undef B3_LOCK_SETTER
+
+void Box3DMotionLockJoint::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_lock_linear_x", "enabled"), &Box3DMotionLockJoint::set_lock_linear_x);
+	ClassDB::bind_method(D_METHOD("get_lock_linear_x"), &Box3DMotionLockJoint::get_lock_linear_x);
+	ClassDB::bind_method(D_METHOD("set_lock_linear_y", "enabled"), &Box3DMotionLockJoint::set_lock_linear_y);
+	ClassDB::bind_method(D_METHOD("get_lock_linear_y"), &Box3DMotionLockJoint::get_lock_linear_y);
+	ClassDB::bind_method(D_METHOD("set_lock_linear_z", "enabled"), &Box3DMotionLockJoint::set_lock_linear_z);
+	ClassDB::bind_method(D_METHOD("get_lock_linear_z"), &Box3DMotionLockJoint::get_lock_linear_z);
+	ClassDB::bind_method(D_METHOD("set_lock_angular_xy", "enabled"), &Box3DMotionLockJoint::set_lock_angular_xy);
+	ClassDB::bind_method(D_METHOD("get_lock_angular_xy"), &Box3DMotionLockJoint::get_lock_angular_xy);
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "lock_linear_x"), "set_lock_linear_x", "get_lock_linear_x");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "lock_linear_y"), "set_lock_linear_y", "get_lock_linear_y");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "lock_linear_z"), "set_lock_linear_z", "get_lock_linear_z");
+	ADD_PROPERTY(PropertyInfo(Variant::BOOL, "lock_angular_xy"), "set_lock_angular_xy", "get_lock_angular_xy");
+}
+
+// ---------------------------------------------------------------------------
+// Box3DMoverJoint
+// ---------------------------------------------------------------------------
+
+b3JointId Box3DMoverJoint::create_specific(b3WorldId p_world, b3BodyId p_a, b3BodyId p_b,
+		const Transform3D &p_xf_a, const Transform3D &p_xf_b, const Transform3D &p_joint) {
+	b3MoverJointDef def = b3DefaultMoverJointDef();
+	// Upstream measures this joint in body A's frame and acts on body B, so
+	// the reference (body_b, or the world anchor when it is empty) goes in A
+	// and the node's own body_a is the one being driven.
+	def.base.bodyIdA = p_b;
+	def.base.bodyIdB = p_a;
+	def.base.localFrameA = local_frame(p_xf_b, p_joint);
+	def.base.localFrameB = local_frame(p_xf_a, p_joint);
+	def.base.collideConnected = collide_connected;
+	apply_base_def(def.base);
+	def.linearVelocity = to_b3(linear_velocity);
+	def.maxForce = (float)max_force;
+	return b3CreateMoverJoint(p_world, &def);
+}
+
+void Box3DMoverJoint::set_linear_velocity(const Vector3 &p_v) {
+	bool changed = p_v != linear_velocity;
+	linear_velocity = p_v;
+	if (joint_live()) {
+		b3MoverJoint_SetLinearVelocity(joint_id, to_b3(p_v));
+		if (changed) {
+			wake_bodies();
+		}
+	}
+}
+Vector3 Box3DMoverJoint::get_linear_velocity() const { return linear_velocity; }
+
+void Box3DMoverJoint::set_max_force(double p_v) {
+	max_force = p_v;
+	if (joint_live()) {
+		b3MoverJoint_SetMaxVelocityForce(joint_id, (float)p_v);
+	}
+}
+double Box3DMoverJoint::get_max_force() const { return max_force; }
+
+void Box3DMoverJoint::_bind_methods() {
+	ClassDB::bind_method(D_METHOD("set_linear_velocity", "velocity"), &Box3DMoverJoint::set_linear_velocity);
+	ClassDB::bind_method(D_METHOD("get_linear_velocity"), &Box3DMoverJoint::get_linear_velocity);
+	ClassDB::bind_method(D_METHOD("set_max_force", "force"), &Box3DMoverJoint::set_max_force);
+	ClassDB::bind_method(D_METHOD("get_max_force"), &Box3DMoverJoint::get_max_force);
+	ADD_PROPERTY(PropertyInfo(Variant::VECTOR3, "linear_velocity", PROPERTY_HINT_NONE, "suffix:m/s"), "set_linear_velocity", "get_linear_velocity");
+	ADD_PROPERTY(PropertyInfo(Variant::FLOAT, "max_force", PROPERTY_HINT_RANGE, "0,100000,1,or_greater,suffix:N"), "set_max_force", "get_max_force");
 }

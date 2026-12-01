@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="Box3DMoverJoint" inherits="Box3DJoint" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		Drives a body toward a target linear velocity with a limited force.
+	</brief_description>
+	<description>
+		Drives the linear velocity of [member Box3DJoint.body_a] relative to [member Box3DJoint.body_b] (or the world, when [member Box3DJoint.body_b] is empty) toward [member linear_velocity], using at most [member max_force]. Rotation is left alone.
+		This is the velocity half of Box3D's dynamic character mover: the character walks at the speed you ask for but is still a rigid body, so it can be pushed, and it pushes back no harder than [member max_force]. Pointing [member Box3DJoint.body_b] at a moving platform makes the target velocity relative to the platform.
+	</description>
+	<tutorials>
+	</tutorials>
+	<members>
+		<member name="linear_velocity" type="Vector3" setter="set_linear_velocity" getter="get_linear_velocity" default="Vector3(0, 0, 0)">
+			The target velocity, in metres per second, relative to [member Box3DJoint.body_b] (or the world). Changing it wakes both bodies.
+		</member>
+		<member name="max_force" type="float" setter="set_max_force" getter="get_max_force" default="1000.0">
+			The largest force, in newtons, the joint may use to reach [member linear_velocity].
+		</member>
+	</members>
+</class>

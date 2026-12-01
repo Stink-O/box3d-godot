@@ -60,6 +60,8 @@ void initialize_box3d_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(Box3DWheelJoint);
 	GDREGISTER_CLASS(Box3DParallelJoint);
 	GDREGISTER_CLASS(Box3DFilterJoint);
+	GDREGISTER_CLASS(Box3DMotionLockJoint);
+	GDREGISTER_CLASS(Box3DMoverJoint);
 	GDREGISTER_CLASS(Box3DMultiMeshRenderer);
 	// A Resource scripts instantiate with .new() and scenes load from a .tres,
 	// so it registers concrete, not abstract.

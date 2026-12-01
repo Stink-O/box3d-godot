@@ -32,6 +32,10 @@ public:
 		JOINT_SPHERICAL,
 		JOINT_WELD,
 		JOINT_WHEEL,
+		JOINT_MOVER,
+		JOINT_POGO,
+		JOINT_MOTION_LOCK,
+		JOINT_TIRE,
 	};
 
 protected:
@@ -621,6 +625,60 @@ protected:
 			const Transform3D &p_xf_a, const Transform3D &p_xf_b, const Transform3D &p_joint) override;
 	JointType authored_type() const override { return JOINT_FILTER; }
 	void collect_type_warnings(PackedStringArray &p_warnings) const override;
+};
+
+// Motion lock joint (upstream #236): restricts body_a relative to body_b (or
+// to the world when body_b is empty, the usual case) along the axes of THIS
+// node's frame. Lock any of the three linear axes; lock_angular_xy keeps only
+// rotation about the node's local Z axis (the blue gizmo arrow). Upstream
+// added it to replace per-body motion locks; it also makes 2D planar motion.
+class Box3DMotionLockJoint : public Box3DJoint {
+	GDCLASS(Box3DMotionLockJoint, Box3DJoint)
+
+	bool lock_linear_x = false;
+	bool lock_linear_y = false;
+	bool lock_linear_z = false;
+	bool lock_angular_xy = false;
+
+protected:
+	static void _bind_methods();
+	b3JointId create_specific(b3WorldId p_world, b3BodyId p_a, b3BodyId p_b,
+			const Transform3D &p_xf_a, const Transform3D &p_xf_b, const Transform3D &p_joint) override;
+	JointType authored_type() const override { return JOINT_MOTION_LOCK; }
+	void collect_type_warnings(PackedStringArray &p_warnings) const override;
+
+public:
+	void set_lock_linear_x(bool p_v);
+	bool get_lock_linear_x() const;
+	void set_lock_linear_y(bool p_v);
+	bool get_lock_linear_y() const;
+	void set_lock_linear_z(bool p_v);
+	bool get_lock_linear_z() const;
+	void set_lock_angular_xy(bool p_v);
+	bool get_lock_angular_xy() const;
+};
+
+// Mover joint (upstream #202): drives body_a's linear velocity relative to
+// body_b (or the world) toward linear_velocity with at most max_force. It is the velocity
+// half of upstream's Dynamic Mover character; on its own it is a
+// force-limited "walk at this speed" drive that still lets the body be pushed.
+class Box3DMoverJoint : public Box3DJoint {
+	GDCLASS(Box3DMoverJoint, Box3DJoint)
+
+	Vector3 linear_velocity;
+	double max_force = 1000.0;
+
+protected:
+	static void _bind_methods();
+	b3JointId create_specific(b3WorldId p_world, b3BodyId p_a, b3BodyId p_b,
+			const Transform3D &p_xf_a, const Transform3D &p_xf_b, const Transform3D &p_joint) override;
+	JointType authored_type() const override { return JOINT_MOVER; }
+
+public:
+	void set_linear_velocity(const Vector3 &p_v);
+	Vector3 get_linear_velocity() const;
+	void set_max_force(double p_v);
+	double get_max_force() const;
 };
 
 } // namespace godot

@@ -80,6 +80,8 @@ Box3DMotorJoint = "res://addons/box3d/icons/Box3DMotorJoint.svg"
 Box3DWheelJoint = "res://addons/box3d/icons/Box3DWheelJoint.svg"
 Box3DParallelJoint = "res://addons/box3d/icons/Box3DParallelJoint.svg"
 Box3DFilterJoint = "res://addons/box3d/icons/Box3DFilterJoint.svg"
+Box3DMotionLockJoint = "res://addons/box3d/icons/Box3DMotionLockJoint.svg"
+Box3DMoverJoint = "res://addons/box3d/icons/Box3DMoverJoint.svg"
 ; The two static utility classes. They are never placed in a scene, so these
 ; only ever show in the class reference and in script autocompletion.
 Box3DGeometry = "res://addons/box3d/icons/Box3DGeometry.svg"

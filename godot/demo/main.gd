@@ -43,6 +43,7 @@ const SAMPLES := {
 	"Constraints": {
 		"Motion Locks": "res://samples/motion_locks.tscn",
 		"Lock Mixing": "res://samples/lock_mixing.tscn",
+		"Motion Lock Joint": "res://samples/motion_lock_joint.tscn",
 		"Fixed Rotation": "res://samples/fixed_rotation.tscn",
 	},
 	"Compound": {
@@ -172,6 +173,7 @@ const DESCRIPTIONS := {
 	"Card House": "Forty playing cards, 2 mm thick, leaned against each other in pairs and roofed with flat cards, five storeys high. Contacts between very thin cards standing on their edges are what make this hard; it should settle and sleep, not fold.",
 	"Arch": "A masonry arch of seventeen wedge-shaped stones with four slabs stacked on the keystone. Nothing holds it together but friction and the stones pressing on each other, so it stands only if the contact forces are resolved accurately all the way round the curve.",
 	"Motion Locks": "Bodies with individual axes locked. The pucks are held flat to the table and the beads are held to a single axis, so they glide instead of tumbling.",
+	"Motion Lock Joint": "Box3D's motion lock joint, which replaced per-body locks. Four boxes hang from the world by one joint each: pinned at a point, sliding on a line, gliding in a plane, and moving only in 2D. Behind them a 1 kg plank locked everywhere but its spin holds up a 10 kg ball. Activate shoves the boxes for a second.",
 	"Lock Mixing": "Five cubes with different motion locks side by side: one free, one that can only turn about the vertical, one pinned in place but free to rotate, one with every axis locked, and a static one. Grab and shove them to see what each lock allows.",
 	"Fixed Rotation": "A floating capsule with all three rotation axes locked starts half inside a static capsule. The contact pushes it out sideways and it never turns, because a fully rotation-locked body has no rotational inertia to give.",
 	"Compound Shapes": "Single bodies made of several child colliders, so one rigid body can have any shape you like.",
@@ -265,6 +267,7 @@ const USE_CASES := {
 	"Card House": "Delicate balancing structures built from very thin pieces",
 	"Arch": "Masonry, bridges and ruins that hold up by their own weight",
 	"Motion Locks": "Air hockey pucks, rail-bound crates and 2.5D movement",
+	"Motion Lock Joint": "2D gameplay in a 3D world, rails, sliders and turntables",
 	"Lock Mixing": "Doors, turrets and props that may only move or turn along chosen axes",
 	"Fixed Rotation": "Characters and pickups that must never tip over, whatever hits them",
 	"Compound Shapes": "Awkward props like tables and machinery as one rigid body",
