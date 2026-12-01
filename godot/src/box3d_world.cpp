@@ -983,7 +983,7 @@ void Box3DWorld::_notification(int p_what) {
 				b3DestroyWorld(world_id);
 			}
 			world_id = b3_nullWorldId;
-		lock_ground_id = b3_nullBodyId;
+			lock_ground_id = b3_nullBodyId;
 			bodies.clear();
 		} break;
 		case NOTIFICATION_PHYSICS_PROCESS: {

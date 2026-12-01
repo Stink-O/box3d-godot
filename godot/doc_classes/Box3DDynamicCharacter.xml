@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="Box3DDynamicCharacter" inherits="Box3DBody" api_type="extension" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/godotengine/godot/master/doc/class.xsd">
+	<brief_description>
+		A character controller that is a real dynamic body: Box3D's dynamic mover.
+	</brief_description>
+	<description>
+		A port of Box3D's dynamic character mover. The character is a capsule [Box3DBody] with locked rotation, so it collides, is pushed and pushes like everything else, rides a seesaw or a rope bridge, and is knocked around by explosions. Each physics tick a ray down from the capsule finds the ground; a mover joint drives the capsule toward the velocity you ask for (with Quake-style ground friction and acceleration), and a pogo spring holds it [member pogo_rest_length] above the ground, so it climbs steps and bumps without the capsule ever touching them.
+		Drive it by setting [member move_input] every frame and calling [method jump]. The defaults are Box3D's: a 0.3 m radius, 1.6 m capsule of density 200, gravity scale 1.5, no surface friction (the joints do all the moving) and no sleeping.
+		Compared with [Box3DCharacterBody] (the geometric mover), this one is part of the simulation: it can be pushed and it reacts to what it stands on, at the cost of less exact control. Box3D's own advice is to treat the mover as a starting point and tune it per game; every tuning value is a property here.
+		The node must stay a [constant Box3DBody.DYNAMIC] capsule. Its ground probes use the body's [member Box3DBody.collision_layer] and [member Box3DBody.collision_mask], and ignore sensors.
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="get_ground_body" qualifiers="const">
+			<return type="Object" />
+			<description>
+				Returns the body under the character (the one the pogo is attached to), or [code]null[/code] when airborne.
+			</description>
+		</method>
+		<method name="get_ground_normal" qualifiers="const">
+			<return type="Vector3" />
+			<description>
+				Returns the normal of the ground under the character, or [code]Vector3.ZERO[/code] when no probe hits.
+			</description>
+		</method>
+		<method name="get_ground_point" qualifiers="const">
+			<return type="Vector3" />
+			<description>
+				Returns the point the active ground probe hit, or [code]Vector3.ZERO[/code] when no probe hits.
+			</description>
+		</method>
+		<method name="get_pogo_length" qualifiers="const">
+			<return type="float" />
+			<description>
+				Returns the current pogo length: the distance from the capsule's lower sphere centre to the ground.
+			</description>
+		</method>
+		<method name="get_probes" qualifiers="const">
+			<return type="Array" />
+			<description>
+				Returns the ground probes cast on the last physics tick, for drawing: an [Array] of [Dictionary] with [code]origin[/code], [code]end[/code], [code]hit[/code] and [code]selected[/code] (the probe the pogo is attached to).
+			</description>
+		</method>
+		<method name="is_jumping" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] from [method jump] or [method launch] until the character comes back down toward the ground.
+			</description>
+		</method>
+		<method name="is_on_ground" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] when a probe found ground in reach and the character is not jumping. The ground may still be too steep to walk; see [method is_on_walkable_ground].
+			</description>
+		</method>
+		<method name="is_on_walkable_ground" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Returns [code]true[/code] when the character is on ground no steeper than [member floor_max_angle].
+			</description>
+		</method>
+		<method name="jump">
+			<return type="bool" />
+			<description>
+				Jumps if the character is on walkable ground, adding the ground's own vertical velocity. Returns [code]false[/code] (and does nothing) when it is not.
+			</description>
+		</method>
+		<method name="launch">
+			<return type="void" />
+			<description>
+				Releases the ground without jumping, so an impulse you apply (a launch pad, an explosion) can carry the character into the air. Without it, the pogo would pull it straight back down.
+			</description>
+		</method>
+	</methods>
+	<members>
+		<member name="acceleration" type="float" setter="set_acceleration" getter="get_acceleration" default="20.0">
+			How quickly the character reaches its target speed, as a multiple of [member max_speed] per second (Quake's [code]accelerate[/code]).
+		</member>
+		<member name="air_steer" type="float" setter="set_air_steer" getter="get_air_steer" default="0.25">
+			Fraction of the ground acceleration available while airborne or on ground too steep to walk.
+		</member>
+		<member name="floor_max_angle" type="float" setter="set_floor_max_angle" getter="get_floor_max_angle" default="0.795399">
+			Steepest ground, in radians, the character can stand on. Steeper ground makes it slide (see [member slide_duration]). Box3D's default is [code]acos(0.7)[/code], about 45.6 degrees.
+		</member>
+		<member name="ground_friction" type="float" setter="set_ground_friction" getter="get_ground_friction" default="8.0">
+			Ground friction in units of 1/second: the fraction of horizontal speed lost per second while grounded (with the floor set by [member stop_speed]).
+		</member>
+		<member name="jump_speed" type="float" setter="set_jump_speed" getter="get_jump_speed" default="7.0">
+			Upward speed, in m/s, that [method jump] gives the character.
+		</member>
+		<member name="max_air_force" type="float" setter="set_max_air_force" getter="get_max_air_force" default="1500.0">
+			Force budget, in newtons, the mover joint has while airborne. Small, so the character keeps its momentum through a jump.
+		</member>
+		<member name="max_ground_force" type="float" setter="set_max_ground_force" getter="get_max_ground_force" default="6000.0">
+			Force budget, in newtons, the mover joint has for reaching the target velocity on the ground. It is also how hard the character can push other bodies.
+		</member>
+		<member name="max_speed" type="float" setter="set_max_speed" getter="get_max_speed" default="6.0">
+			Top walking speed in m/s, before [member speed_scale].
+		</member>
+		<member name="min_speed" type="float" setter="set_min_speed" getter="get_min_speed" default="0.1">
+			Below this horizontal speed, in m/s, a grounded character stops dead.
+		</member>
+		<member name="move_input" type="Vector3" setter="set_move_input" getter="get_move_input" default="Vector3(0, 0, 0)">
+			The desired move direction in world space. Only the horizontal part is used; its length (clamped to 1) is the throttle, so [code]Vector3(0.5, 0, 0)[/code] walks at half speed along +X. Set it every frame from your input.
+		</member>
+		<member name="platform_material_id" type="int" setter="set_platform_material_id" getter="get_platform_material_id" default="0">
+			When the ground under the character is a kinematic body whose surface has this [member Box3DBody.user_material_id], the character rides it: its velocity becomes relative to the platform. [code]0[/code] disables platform riding.
+		</member>
+		<member name="pogo_compression_scale" type="float" setter="set_pogo_compression_scale" getter="get_pogo_compression_scale" default="100.0">
+			Maximum force the pogo spring may push up with, as a multiple of the character's weight.
+		</member>
+		<member name="pogo_damping_ratio" type="float" setter="set_pogo_damping_ratio" getter="get_pogo_damping_ratio" default="0.8">
+			Damping ratio of the pogo spring.
+		</member>
+		<member name="pogo_hertz" type="float" setter="set_pogo_hertz" getter="get_pogo_hertz" default="3.0">
+			Stiffness of the pogo spring, in cycles per second.
+		</member>
+		<member name="pogo_rest_length" type="float" setter="set_pogo_rest_length" getter="get_pogo_rest_length" default="0.9">
+			Length, in metres, of the pogo spring between the capsule's lower sphere centre and the ground. It is the ride height; it is also how tall a step the character can climb and how far down it reaches to stay glued to the ground when walking down steps.
+		</member>
+		<member name="pogo_tension_scale" type="float" setter="set_pogo_tension_scale" getter="get_pogo_tension_scale" default="100.0">
+			Maximum force the pogo spring may pull down with, as a multiple of the character's weight. This is what keeps the character on the ground over bumps. It is zero while jumping.
+		</member>
+		<member name="skirt_probes" type="bool" setter="set_skirt_probes" getter="get_skirt_probes" default="true">
+			When the centre ray misses or hits ground too steep to stand on, cast eight more rays in a ring at the capsule's radius, so the character can stand on a ledge or a thin rail, or step off the foot of a slope.
+		</member>
+		<member name="slide_duration" type="float" setter="set_slide_duration" getter="get_slide_duration" default="0.2">
+			Seconds it takes for the ground force to fade to nothing while standing on ground steeper than [member floor_max_angle]. [code]0[/code] cuts it at once.
+		</member>
+		<member name="speed_scale" type="float" setter="set_speed_scale" getter="get_speed_scale" default="1.0">
+			Multiplies [member max_speed], for sprinting or crouching.
+		</member>
+		<member name="stop_speed" type="float" setter="set_stop_speed" getter="get_stop_speed" default="3.0">
+			Below this speed, in m/s, ground friction removes a fixed amount of speed rather than a fraction, so the character comes to a crisp stop.
+		</member>
+	</members>
+</class>

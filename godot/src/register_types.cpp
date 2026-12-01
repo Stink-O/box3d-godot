@@ -5,6 +5,7 @@
 
 #include "box3d_body.h"
 #include "box3d_character.h"
+#include "box3d_dynamic_character.h"
 #include "box3d_collision.h"
 #include "box3d_collision_shape.h"
 #include "box3d_contact_rules.h"
@@ -49,6 +50,7 @@ void initialize_box3d_module(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(Box3DWorld);
 	GDREGISTER_CLASS(Box3DBody);
 	GDREGISTER_CLASS(Box3DCharacterBody);
+	GDREGISTER_CLASS(Box3DDynamicCharacter);
 	GDREGISTER_CLASS(Box3DCollisionShape);
 	GDREGISTER_ABSTRACT_CLASS(Box3DJoint);
 	GDREGISTER_CLASS(Box3DHingeJoint);

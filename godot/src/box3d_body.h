@@ -31,6 +31,8 @@ class MeshInstance3D;
 // simulation for kinematic bodies. Attach a MeshInstance3D child for visuals.
 class Box3DBody : public Node3D {
 	GDCLASS(Box3DBody, Node3D)
+	// Builds on body_live() and the body id from inside the physics tick.
+	friend class Box3DDynamicCharacter;
 
 public:
 	enum BodyType {

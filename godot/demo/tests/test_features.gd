@@ -124,6 +124,7 @@ func _ready() -> void:
 	await _test_lock_mixing_sample()
 	await _test_motion_lock_joint_sample()
 	await _test_mover_joint()
+	await _test_dynamic_character()
 	await _test_fixed_rotation_sample()
 	await _test_rolling_resistance_sample()
 	await _test_move_events_sample()
@@ -6934,6 +6935,66 @@ func _test_mover_joint() -> void:
 			% [v1, v2, joint.get_joint_type()],
 		joint.get_joint_type() == Box3DJoint.JOINT_MOVER
 			and v1.distance_to(Vector3(2, 0, 0)) < 0.05 and v2.distance_to(Vector3(0, 0, -1)) < 0.05)
+	world.free()
+
+
+## Box3DDynamicCharacter (upstream's Dynamic Mover, samples/dynamic_mover.cpp):
+## stands on its pogo at the rest length, walks at max_speed, climbs a step
+## without the capsule touching it, stops on friction, and jumps to the height
+## jump_speed and the 1.5 gravity scale give.
+func _test_dynamic_character() -> void:
+	var world := Box3DWorld.new()
+	world.gravity = Vector3(0, -10, 0)
+	add_child(world)
+	var ground := Box3DBody.new()
+	ground.body_type = Box3DBody.STATIC
+	ground.box_size = Vector3(100, 2, 100)
+	ground.position = Vector3(0, -1, 0)
+	world.add_child(ground)
+	var step := Box3DBody.new()
+	step.body_type = Box3DBody.STATIC
+	step.box_size = Vector3(4, 0.3, 4)
+	step.position = Vector3(8, 0.15, 0)
+	world.add_child(step)
+	var c := Box3DDynamicCharacter.new()
+	c.position = Vector3(0, 2, 0)
+	world.add_child(c)
+	for i in range(60):
+		await get_tree().physics_frame
+	# Rest: capsule bottom centre (0.5 m below the body) at the 0.9 m rest length.
+	_check("Box3DDynamicCharacter stands on its pogo at the rest length (y %.3f, pogo %.3f)"
+			% [c.global_position.y, c.get_pogo_length()],
+		c.is_on_ground() and c.is_on_walkable_ground() and absf(c.global_position.y - 1.4) < 0.01
+			and absf(c.get_pogo_length() - 0.9) < 0.01 and c.get_ground_body() == ground
+			and c.get_ground_normal().is_equal_approx(Vector3.UP) and c.get_probes().size() == 1)
+	c.move_input = Vector3(1, 0, 0)
+	for i in range(40):
+		await get_tree().physics_frame
+	var v := c.get_linear_velocity()
+	_check("Box3DDynamicCharacter walks at max_speed (%s)" % v,
+		absf(v.x - c.max_speed) < 0.05 and absf(v.z) < 0.01)
+	while c.global_position.x < 8.0:
+		await get_tree().physics_frame
+	for i in range(10):
+		await get_tree().physics_frame
+	c.move_input = Vector3.ZERO
+	for i in range(30):
+		await get_tree().physics_frame
+	_check("Box3DDynamicCharacter climbs a 0.3 m step on its pogo and stops (y %.3f, v %s, on step %s)"
+			% [c.global_position.y, c.get_linear_velocity(), c.get_ground_body() == step],
+		c.get_ground_body() == step and absf(c.global_position.y - 1.7) < 0.02
+			and c.get_linear_velocity().length() < 0.01)
+	var y0 := c.global_position.y
+	var jumped := c.jump()
+	var peak := y0
+	for i in range(90):
+		await get_tree().physics_frame
+		peak = maxf(peak, c.global_position.y)
+	# v^2 / (2 g): 7^2 / (2 * 1.5 * 10) = 1.633 m
+	_check("Box3DDynamicCharacter jumps %.3f m (1.633 expected) and lands" % (peak - y0),
+		jumped and absf(peak - y0 - 1.633) < 0.05 and c.is_on_ground() and not c.is_jumping())
+	c.launch()
+	_check("Box3DDynamicCharacter refuses to jump in the air", not c.jump())
 	world.free()
 
 
