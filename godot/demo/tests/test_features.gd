@@ -125,6 +125,7 @@ func _ready() -> void:
 	await _test_motion_lock_joint_sample()
 	await _test_mover_joint()
 	await _test_dynamic_character()
+	await _test_raycast_vehicle_sample()
 	await _test_dynamic_mover_sample()
 	await _test_fixed_rotation_sample()
 	await _test_rolling_resistance_sample()
@@ -7026,6 +7027,44 @@ func _test_dynamic_mover_sample() -> void:
 	_check("Dynamic Mover: stepping on the plate fires it %d time(s), launches the mover to %.1f m and wakes %d skittles"
 			% [inst.plate_fired, peak, awake],
 		inst.plate_fired == 1 and peak > 8.0 and awake > 1000)
+	inst.queue_free()
+	await get_tree().physics_frame
+
+
+## Raycast Vehicle (sample_issues.cpp, RaycastVehicle): the four wheel rays
+## hold the chassis on its springs, full throttle gives exactly the engine's
+## 5 m/s^2, steering turns it without rolling over and the brake stops it.
+func _test_raycast_vehicle_sample() -> void:
+	var inst: Node = (load("res://samples/raycast_vehicle.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	var chassis: Box3DBody = inst.get_node("Box3DWorld/Chassis")
+	for i in range(90):
+		await get_tree().physics_frame
+	var grounded := 0
+	var sag_ok := true
+	for w in inst.wheel_states():
+		if w["grounded"]:
+			grounded += 1
+		sag_ok = sag_ok and float(w["length"]) > 0.0 and float(w["length"]) < 0.3
+	_check("Raycast Vehicle: all %d wheels on the ground, inside their travel" % grounded,
+		grounded == 4 and sag_ok)
+	inst.autopilot(1.0, 0.0, 0.0)
+	for i in range(120):
+		await get_tree().physics_frame
+	var v2: float = inst.forward_speed()
+	inst.autopilot(1.0, 0.0, 1.0)
+	var heading0 := chassis.global_transform.basis.x
+	for i in range(60):
+		await get_tree().physics_frame
+	var turned := heading0.signed_angle_to(chassis.global_transform.basis.x, Vector3.UP)
+	var upright := chassis.global_transform.basis.y.dot(Vector3.UP)
+	inst.autopilot(0.0, 1.0, 0.0)
+	for i in range(120):
+		await get_tree().physics_frame
+	var stopped: float = inst.forward_speed()
+	_check("Raycast Vehicle: 2 s of throttle reaches %.2f m/s (10 expected), steering turns it %.2f rad left upright (%.3f), the brake stops it (%.3f m/s)"
+			% [v2, turned, upright, stopped],
+		absf(v2 - 10.0) < 0.2 and turned > 0.3 and upright > 0.98 and absf(stopped) < 0.05)
 	inst.queue_free()
 	await get_tree().physics_frame
 
