@@ -2296,6 +2296,7 @@ void Box3DMoverJoint::set_linear_velocity(const Vector3 &p_v) {
 			wake_bodies();
 		}
 	}
+	refresh_warnings(); // redraws the gizmo arrow
 }
 Vector3 Box3DMoverJoint::get_linear_velocity() const { return linear_velocity; }
 
@@ -2304,6 +2305,7 @@ void Box3DMoverJoint::set_max_force(double p_v) {
 	if (joint_live()) {
 		b3MoverJoint_SetMaxVelocityForce(joint_id, (float)p_v);
 	}
+	refresh_warnings();
 }
 double Box3DMoverJoint::get_max_force() const { return max_force; }
 

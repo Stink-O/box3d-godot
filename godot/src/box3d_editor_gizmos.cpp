@@ -430,6 +430,46 @@ void draw_joint(const Box3DJoint *p_joint, std::vector<ColoredLines> &p_b) {
 		}
 		return;
 	}
+	if (const Box3DMotionLockJoint *lock = Object::cast_to<Box3DMotionLockJoint>(p_joint)) {
+		// Upstream's motion lock draw is just the frame. Here each axis shows
+		// whether it is locked: a short bar with end ticks in the axis colour
+		// for a locked axis, a long gray line for a free one, and a cyan ring
+		// about Z when rotation is limited to that axis.
+		const bool locked[3] = { lock->get_lock_linear_x(), lock->get_lock_linear_y(), lock->get_lock_linear_z() };
+		const b3HexColor colors[3] = { b3_colorRed, b3_colorGreen, b3_colorBlue };
+		for (int a = 0; a < 3; ++a) {
+			const Vector3 axis = id.get_column(a);
+			const Vector3 tick_dir = id.get_column((a + 1) % 3);
+			if (locked[a]) {
+				PackedVector3Array &c = bucket(p_b, colors[a]);
+				const Vector3 e = axis * (real_t)(0.1 * scale);
+				const Vector3 t = tick_dir * (real_t)(0.04 * scale);
+				seg(c, -e, e);
+				seg(c, -e - t, -e + t);
+				seg(c, e - t, e + t);
+			} else {
+				seg(bucket(p_b, b3_colorGray), axis * (real_t)(-0.4 * scale), axis * (real_t)(0.4 * scale));
+			}
+		}
+		if (lock->get_lock_angular_xy()) {
+			wire_circle(bucket(p_b, b3_colorCyan), Vector3(), id.get_column(0), id.get_column(1), 0.15 * scale);
+		}
+		return;
+	}
+	if (const Box3DMoverJoint *mover = Object::cast_to<Box3DMoverJoint>(p_joint)) {
+		// The target velocity as an arrow, 0.1 m per m/s.
+		wire_point(bucket(p_b, b3_colorPlum), Vector3(), 0.04 * scale);
+		const Vector3 v = mover->get_linear_velocity() * (real_t)(0.1 * scale);
+		if (v.length_squared() > 0.0f) {
+			PackedVector3Array &c = bucket(p_b, b3_colorYellowGreen);
+			seg(c, Vector3(), v);
+			const Vector3 side = v.cross(std::abs(v.normalized().y) < 0.9f ? Vector3(0, 1, 0) : Vector3(1, 0, 0)).normalized() * (real_t)(0.03 * scale);
+			const Vector3 back = v - v.normalized() * (real_t)(0.06 * scale);
+			seg(c, v, back + side);
+			seg(c, v, back - side);
+		}
+		return;
+	}
 	if (Object::cast_to<Box3DFixedJoint>(p_joint) != nullptr) {
 		// b3DrawWeldJoint (src/weld_joint.c:306-314): a small box per frame.
 		// Both frames are this node, so the two boxes coincide; the dark-orange
