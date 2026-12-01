@@ -5,6 +5,35 @@ assets and its full notes are on the
 [releases page](https://github.com/Stink-O/box3d-godot/releases);
 releases before 0.4.2 are listed only there.
 
+## Unreleased (planned 0.7.0)
+
+Draft for the next release; the release commit dates it and copies it into
+the README.
+
+- **Old recordings no longer load again.** Upstream bumped the snapshot
+  (12) and recording (8.11) formats when it removed per-body motion locks,
+  so `.b3rec` files made with 0.6.0 or earlier are refused. Hence 0.7.0.
+- **Upstream synced** to c49bcc6: the dynamic mover, motion locks as a
+  joint, mover/pogo/tire joints, ghost-collision reduction on meshes, the
+  pull-model task API, vehicle tech and many fixes.
+- **`Box3DDynamicCharacter`**, upstream's new character controller: a real
+  dynamic capsule body that walks on a pogo spring, so it climbs steps,
+  rides platforms, gets pushed and pushes back. Set `move_input`, call
+  `jump()`.
+- **New joints:** `Box3DMotionLockJoint` (lock a body to the world or another
+  body along chosen axes, including 2D motion) and `Box3DMoverJoint` (drive a
+  body to a target velocity with a force cap).
+- **Body locks changed underneath.** `lock_linear_*` / `lock_angular_*` keep
+  working, but Box3D now implements them as fixed rotation plus a motion lock
+  joint. Linear locks now hold a position (the old ones only stopped
+  velocity), and locking exactly one rotation axis is no longer supported
+  (it warns and is ignored).
+- `Box3DHingeJoint.max_spring_torque` now uses Box3D's own spring cap
+  instead of a hidden helper joint.
+- `Box3DCollision.collide_triangle_and_hull()` ignores `triangle_flags`
+  (upstream dropped them).
+- **New samples:** Motion Lock Joint.
+
 ## 0.6.0 (2026-10-23)
 
 - **Old recordings no longer load.** Upstream added a world setting to the
