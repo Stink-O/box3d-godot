@@ -126,6 +126,17 @@ func _ready() -> void:
 	await _test_mover_joint()
 	await _test_dynamic_character()
 	await _test_raycast_vehicle_sample()
+	await _test_locked_joints_sample()
+	await _test_spherical_motor_frame_sample()
+	await _test_hinge_joint_motors_sample()
+	await _test_bricard_linkage_sample()
+	await _test_turning_platform_sample()
+	await _test_rolling_deck_sample()
+	await _test_translation_locked_platform_sample()
+	await _test_far_motion_lock_sample()
+	await _test_bollard_twist_spring_sample()
+	await _test_bullet_thin_plate_sample()
+	await _test_wedged_sphere_sample()
 	await _test_dynamic_mover_sample()
 	await _test_fixed_rotation_sample()
 	await _test_rolling_resistance_sample()
@@ -7065,6 +7076,325 @@ func _test_raycast_vehicle_sample() -> void:
 	_check("Raycast Vehicle: 2 s of throttle reaches %.2f m/s (10 expected), steering turns it %.2f rad left upright (%.3f), the brake stops it (%.3f m/s)"
 			% [v2, turned, upright, stopped],
 		absf(v2 - 10.0) < 0.2 and turned > 0.3 and upright > 0.98 and absf(stopped) < 0.05)
+	inst.queue_free()
+	await get_tree().physics_frame
+
+
+func _test_locked_joints_sample() -> void:
+	var inst: Node = (load("res://samples/locked_joints.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	await get_tree().physics_frame
+	var boxes: Array[Box3DBody] = inst.boxes()
+	var joints: Array[Box3DJoint] = inst.joints()
+	var locks: Array = inst.locks()
+	var live := 0
+	for i in boxes.size():
+		if joints[i].is_joint_valid() and locks[i] != null \
+				and (locks[i] as Box3DJoint).get_joint_type() == Box3DJoint.JOINT_MOTION_LOCK:
+			live += 1
+	_check("Locked Joints: %d of 6 boxes carry a live joint plus a live motion lock" % live, live == 6)
+	var start: Array[Vector3] = []
+	for b in boxes:
+		start.append(b.global_position)
+	# Default: every linear axis locked, rotation free, and upstream's L push
+	# held on the distance box. Joint and lock overlap; nothing may drift.
+	inst.activate()
+	for i in range(120):
+		await get_tree().physics_frame
+	var drift := 0.0
+	var spin := 0.0
+	for i in boxes.size():
+		drift = maxf(drift, boxes[i].global_position.distance_to(start[i]))
+		spin = maxf(spin, boxes[i].get_angular_velocity().length())
+	_check("Locked Joints: fully locked boxes hold under the L push (max drift %.4f m, max spin %.3f rad/s)"
+			% [drift, spin],
+		drift < 0.02 and spin < 0.5)
+	# Unlock every linear axis but keep "spin z": the boxes fall onto their
+	# joints and may only turn about world Z.
+	inst.set_sample_size("lock_x", 0)
+	inst.set_sample_size("lock_y", 0)
+	inst.set_sample_size("lock_z", 0)
+	inst.set_sample_size("rotation", 3)
+	for i in range(120):
+		await get_tree().physics_frame
+	var tilt := 0.0
+	for b in boxes:
+		tilt = maxf(tilt, b.global_basis.z.angle_to(Vector3.BACK))
+	var hinge_box: Box3DBody = boxes[3]
+	var drop := start[3].y - hinge_box.global_position.y
+	var dist_box: Box3DBody = boxes[0]
+	var pivot := Vector3(start[0].x, start[0].y + 3.0, 0.0)
+	var rope := (dist_box.global_transform * Vector3(0.0, 1.0, 0.0)).distance_to(pivot)
+	_check("Locked Joints: spin-z only, the hinge box swings down %.2f m, the distance joint holds %.3f m (2), max tilt off Z %.4f rad"
+			% [drop, rope, tilt],
+		drop > 0.5 and absf(rope - 2.0) < 0.05 and tilt < 0.02)
+	inst.queue_free()
+	await get_tree().physics_frame
+
+
+func _test_spherical_motor_frame_sample() -> void:
+	var inst: Node = (load("res://samples/spherical_motor_frame.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	for i in range(120):
+		await get_tree().physics_frame
+	var rel: Vector3 = inst.relative_velocity_in_base()
+	_check("Spherical Motor Frame: with the base still the head turns at the (0, 0, 1) target, relative %s"
+			% rel,
+		rel.distance_to(Vector3(0.0, 0.0, 1.0)) < 0.02)
+	# Spin the base and change the target: the motor velocity is measured in
+	# the base's frame, so the relative spin read there still matches it.
+	inst.set_sample_size("base_speed", 2.0)
+	inst.set_sample_size("vx", 1.0)
+	inst.set_sample_size("vz", 0.0)
+	for i in range(180):
+		await get_tree().physics_frame
+	rel = inst.relative_velocity_in_base()
+	var base_w: Vector3 = (inst.base() as Box3DBody).get_angular_velocity()
+	var head_w: Vector3 = (inst.head() as Box3DBody).get_angular_velocity()
+	_check("Spherical Motor Frame: base at %.2f rad/s about Y, relative in base frame %s tracks (1, 0, 0), head world spin %s"
+			% [base_w.y, rel, head_w],
+		absf(base_w.y - 2.0) < 0.05 and rel.distance_to(Vector3(1.0, 0.0, 0.0)) < 0.05)
+	inst.queue_free()
+	await get_tree().physics_frame
+
+
+func _test_hinge_joint_motors_sample() -> void:
+	var inst: Node = (load("res://samples/hinge_joint_motors.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	await get_tree().physics_frame
+	var bodies: Array[Box3DBody] = inst.bodies()
+	var joints: Array[Box3DHingeJoint] = inst.joints()
+	var budget: float = inst.motor_torque
+	# Spin-up: the whole chain starts at rest, so the motors run at their
+	# 1e6 N m budget and never past it.
+	var spin_up_peak := 0.0
+	for f in range(150):
+		await get_tree().physics_frame
+		for j in joints:
+			spin_up_peak = maxf(spin_up_peak, absf(j.get_motor_torque()))
+	# Spun up: every hinge holds 1 rad/s relative to the link before it, so
+	# link i turns at (i + 1) rad/s about X. The chain shakes as it folds, so
+	# the claim is on each hinge's mean relative speed over 2.5 s.
+	var rel_sum: Array[float] = []
+	rel_sum.resize(bodies.size())
+	rel_sum.fill(0.0)
+	var off_axis := 0.0
+	var peak := 0.0
+	var frames := 150
+	for f in range(frames):
+		await get_tree().physics_frame
+		var prev := 0.0
+		for i in bodies.size():
+			var w := bodies[i].get_angular_velocity()
+			rel_sum[i] += w.x - prev
+			off_axis = maxf(off_axis, Vector2(w.y, w.z).length())
+			prev = w.x
+			peak = maxf(peak, absf(joints[i].get_motor_torque()))
+	var worst := 0.0
+	for i in bodies.size():
+		worst = maxf(worst, absf(rel_sum[i] / frames - 1.0))
+	var tip := bodies[bodies.size() - 1].get_angular_velocity().x
+	_check("Hinge Joint Motors: %d links, spin-up runs the motors at their budget (peak %.0f of %.0f N m)"
+			% [bodies.size(), spin_up_peak, budget],
+		bodies.size() == 5 and spin_up_peak > 0.99 * budget and spin_up_peak <= 1.001 * budget)
+	_check("Hinge Joint Motors: spun up, each hinge averages 1 rad/s over the link below (worst mean error %.4f rad/s, peak off-axis %.3f, tip %.3f rad/s of 5, peak torque %.0f N m)"
+			% [worst, off_axis, tip, peak],
+		worst < 0.01 and off_axis < 0.25 and absf(tip - 5.0) < 0.15 and peak <= 1.001 * budget)
+	inst.set_sample_size("count", 3)
+	inst.set_sample_size("speed", -2.0)
+	for i in range(120):
+		await get_tree().physics_frame
+	bodies = inst.bodies()
+	var last := bodies[bodies.size() - 1].get_angular_velocity().x
+	_check("Hinge Joint Motors: rebuilt to %d links at -2 rad/s, the last turns at %.3f rad/s (-6)"
+			% [bodies.size(), last],
+		bodies.size() == 3 and absf(last + 6.0) < 0.12)
+	inst.queue_free()
+	await get_tree().physics_frame
+
+
+func _test_bricard_linkage_sample() -> void:
+	var inst: Node = (load("res://samples/bricard_linkage.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	await get_tree().physics_frame
+	var a0: float = inst.hinge_angle()
+	var swing := 0.0
+	var worst := Vector2.ZERO
+	for i in range(300):
+		await get_tree().physics_frame
+		swing = maxf(swing, absf(angle_difference(a0, inst.hinge_angle())))
+		var s: Vector2 = inst.max_separation()
+		worst = Vector2(maxf(worst.x, s.x), maxf(worst.y, s.y))
+	_check("Bricard Linkage: the zero-mobility loop still swings (hinge 1 moves up to %.1f deg), worst separation linear %.4f m, hinge axis %.4f rad"
+			% [rad_to_deg(swing), worst.x, worst.y],
+		swing > deg_to_rad(90.0) and worst.x < 0.005 and worst.y < 0.01)
+	inst.queue_free()
+	await get_tree().physics_frame
+
+
+## Turning Platform (sample_issues.cpp:2380-2577, issue #215): with platform
+## recycling off (the fix, and the default) neither box drifts; with it on the
+## recycling orange box spirals outward at about omega * r * sin(5 deg)
+## (18 mm/s at 0.12 rad/s and 1.75 m, so ~7 cm over the 4 s after settling)
+## while the blue one stays put.
+func _test_turning_platform_sample() -> void:
+	var slides := []
+	for on in [false, true]:
+		var inst: Node = (load("res://samples/turning_platform.tscn") as PackedScene).instantiate()
+		add_child(inst)
+		await get_tree().physics_frame
+		if on:
+			inst.set_toggled(true)
+		for i in range(300):
+			await get_tree().physics_frame
+		slides.append(inst.slides())
+		inst.queue_free()
+	var off: Array = slides[0]
+	var on_: Array = slides[1]
+	_check("Turning Platform: platform recycling off, both boxes hold (orange %.1f mm, blue %.1f mm)"
+			% [1000.0 * off[0], 1000.0 * off[1]],
+		off[0] < 0.005 and off[1] < 0.005)
+	_check("Turning Platform: platform recycling on, the recycling box drifts out (orange %.1f cm, blue %.1f mm)"
+			% [100.0 * on_[0], 1000.0 * on_[1]],
+		on_[0] > 0.04 and on_[0] < 0.12 and on_[1] < 0.005)
+
+
+## Rolling Deck (sample_issues.cpp:2104-2365): an 8 degree roll every 6 s
+## with crates 8 m off the axis. Deck recycling off (the default): neither
+## crate walks. On: the recycling orange crate's normal stays tilted off the
+## deck's up and it walks across the deck, the blue one does not.
+func _test_rolling_deck_sample() -> void:
+	var slides := []
+	var normals := []
+	for on in [false, true]:
+		var inst: Node = (load("res://samples/rolling_deck.tscn") as PackedScene).instantiate()
+		add_child(inst)
+		await get_tree().physics_frame
+		if on:
+			inst.set_toggled(true)
+		for i in range(420):
+			await get_tree().physics_frame
+		slides.append(inst.max_slides())
+		normals.append(inst.max_normal_errors())
+		inst.queue_free()
+	var off: Array = slides[0]
+	var on_: Array = slides[1]
+	_check("Rolling Deck: deck recycling off, both crates hold (orange %.1f mm, blue %.1f mm)"
+			% [1000.0 * off[0], 1000.0 * off[1]],
+		off[0] < 0.02 and off[1] < 0.02)
+	_check("Rolling Deck: deck recycling on, the recycling crate walks (orange %.0f mm, normal %.1f deg off; blue %.1f mm)"
+			% [1000.0 * on_[0], normals[1][0], 1000.0 * on_[1]],
+		on_[0] > 0.1 and normals[1][0] > 3.0 and on_[1] < 0.02)
+
+
+## Translation Locked Platform (sample_issues.cpp:3399-3484): a 1 kg platform
+## locked in translation (spin about Z free) holds a 10 kg ball up about as
+## well as a static platform does: both gaps settle within a centimetre.
+func _test_translation_locked_platform_sample() -> void:
+	var inst: Node = (load("res://samples/translation_locked_platform.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	for i in range(120):
+		await get_tree().physics_frame
+	var g0: float = inst.gap(0)
+	var g1: float = inst.gap(1)
+	var mass: float = inst.locked_platform_mass()
+	_check("Translation Locked Platform: %.1f kg locked platform holds the 10 kg ball (static gap %.1f mm, locked gap %.1f mm)"
+			% [mass, 1000.0 * g0, 1000.0 * g1],
+		absf(mass - 1.0) < 0.01 and absf(g0) < 0.005 and absf(g1) < 0.01)
+	inst.queue_free()
+
+
+## Far Motion Lock (sample_world.cpp:129-274): at the origin all four locks
+## (line, plane, point at a corner, planar) keep their bodies within a
+## millimetre while the push swings back and forth.
+func _test_far_motion_lock_sample() -> void:
+	var inst: Node = (load("res://samples/far_motion_lock.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	for i in range(300):
+		await get_tree().physics_frame
+	var seps: Array = inst.max_separations()
+	var worst := 0.0
+	for s: float in seps:
+		worst = maxf(worst, s)
+	_check("Far Motion Lock: at the origin every lock holds (line %.3f, plane %.3f, corner %.3f, planar %.3f mm)"
+			% [1000.0 * seps[0], 1000.0 * seps[1], 1000.0 * seps[2], 1000.0 * seps[3]],
+		seps.size() == 4 and worst < 0.001)
+	inst.queue_free()
+
+
+## Bollard Twist Spring (sample_issues.cpp:3676-3909): the bollard starts
+## twisted 80 degrees inside a -80..80 twist limit, and the 1.5 Hz spring turns
+## it back to zero twist while holding it upright; tipped by Activate, it
+## springs back up.
+func _test_bollard_twist_spring_sample() -> void:
+	var inst: Node = (load("res://samples/bollard_twist_spring.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	var start_twist: float = inst.twist_degrees()
+	for i in range(120):
+		await get_tree().physics_frame
+	var twist: float = inst.twist_degrees()
+	var tilt: float = inst.tilt_degrees()
+	_check("Bollard Twist Spring: the spring unwinds the pinned %.1f degree twist to %.2f in 2 s, standing (tilt %.2f)"
+			% [start_twist, twist, tilt],
+		absf(start_twist - 80.0) < 0.01 and absf(twist) < 2.0 and tilt < 1.0)
+	inst.activate()
+	var max_tilt := 0.0
+	for i in range(300):
+		await get_tree().physics_frame
+		max_tilt = maxf(max_tilt, inst.tilt_degrees())
+	var end_tilt: float = inst.tilt_degrees()
+	_check("Bollard Twist Spring: Activate tips it %.1f degrees and the spring stands it back up (%.2f)"
+			% [max_tilt, end_tilt],
+		max_tilt > 30.0 and end_tilt < 2.0)
+	inst.queue_free()
+	await get_tree().physics_frame
+
+
+## Bullet Thin Plate (sample_issues.cpp:3492-3673, issue #219): a 1 cm bullet
+## at 300 m/s down and 30 m/s along a 2.5 cm plate never crosses it, on the
+## hull plate or the mesh plate, over five auto-fired shots.
+func _test_bullet_thin_plate_sample() -> void:
+	var inst: Node = (load("res://samples/bullet_thin_plate.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	var min_y := [INF, INF]
+	for i in range(299):
+		await get_tree().physics_frame
+		for k in 2:
+			var b: Box3DBody = inst.bullets()[k]
+			if b.global_position.x < 5.0:
+				min_y[k] = minf(min_y[k], b.global_position.y)
+	var t: Array = inst.tallies()
+	_check("Bullet Thin Plate: %d hull and %d mesh shots at 1.25 m per substep, %d and %d crossed, lowest centre over the plate %.4f / %.4f m (plate top 1.0)"
+			% [t[0][0], t[1][0], t[0][1], t[1][1], min_y[0], min_y[1]],
+		t[0][0] == 5 and t[1][0] == 5 and t[0][1] == 0 and t[1][1] == 0
+			and min_y[0] > 1.0 and min_y[1] > 1.0)
+	inst.queue_free()
+	await get_tree().physics_frame
+
+
+## Wedged Sphere (sample_mesh.cpp:1632-1874): a ball 5 mm larger than its
+## inward icosphere cavity touches it on Box3D's full 8 manifolds, stays inside
+## and falls asleep; a loose ball (Fit -20 mm) kicked at 10 m/s stays in too.
+func _test_wedged_sphere_sample() -> void:
+	var inst: Node = (load("res://samples/wedged_sphere.tscn") as PackedScene).instantiate()
+	add_child(inst)
+	for i in range(120):
+		await get_tree().physics_frame
+	var s: Dictionary = inst.stats()
+	_check("Wedged Sphere: %d triangles, %d manifold points, asleep after %d steps, centre strayed %.1f mm"
+			% [s["triangles"], s["max_manifolds"], s["sleep_step"], 1000.0 * s["max_offset"]],
+		s["triangles"] == 1280 and s["max_manifolds"] == 8 and s["sleep_step"] > 0
+			and s["sleep_step"] < 120 and s["max_offset"] < 0.02 and not s["tunneled"])
+	inst.set_sample_size("fit", -20.0)
+	for i in range(30):
+		await get_tree().physics_frame
+	inst.activate()
+	for i in range(150):
+		await get_tree().physics_frame
+	s = inst.stats()
+	_check("Wedged Sphere: a loose ball kicked hits %.2f m/s and its centre strays only %.1f mm of the %.0f mm cavity"
+			% [s["max_speed"], 1000.0 * s["max_offset"], 1000.0 * s["cavity_radius"]],
+		s["max_speed"] > 1.0 and s["max_offset"] < 0.05 and not s["tunneled"])
 	inst.queue_free()
 	await get_tree().physics_frame
 

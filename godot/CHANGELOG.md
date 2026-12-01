@@ -32,7 +32,11 @@ the README.
   instead of a hidden helper joint.
 - `Box3DCollision.collide_triangle_and_hull()` ignores `triangle_flags`
   (upstream dropped them).
-- **New samples:** Motion Lock Joint.
+- **14 new samples:** Dynamic Mover (upstream's full playground for the new
+  character), Raycast Vehicle, Motion Lock Joint, Locked Joints, Far Motion
+  Lock, Translation Locked Platform, Spherical Motor Frame, Bollard Twist
+  Spring, Hinge Joint Motors, Bricard Linkage, Turning Platform, Rolling
+  Deck, Bullet Thin Plate and Wedged Sphere.
 
 ## 0.6.0 (2026-10-23)
 
