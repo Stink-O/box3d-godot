@@ -561,41 +561,28 @@ b3JointId Box3DHingeJoint::create_specific(b3WorldId p_world, b3BodyId p_a, b3Bo
 	def.maxMotorTorque = (float)max_motor_torque;
 	// Angular spring toward the spawn pose (frames coincide at creation, so the
 	// rest angle is 0 = the authored pose). Ragdolls use this to hold a stance.
-	// With a torque cap authored the native (unclamped) spring stays off — the
-	// on_joint_created() hook seats the spring on the companion motor joint
-	// instead. hertz/damping/target are still written so lifting the cap live
-	// only has to flip enableSpring back on.
-	def.enableSpring = spring_enabled && max_spring_torque <= 0.0;
+	// Upstream c49bcc6 gave the revolute spring its own torque cap, so the
+	// hinge no longer needs the companion motor joint the ball joint still
+	// uses: 0 here is "no cap", which is upstream's FLT_MAX default.
+	def.enableSpring = spring_enabled;
 	def.hertz = (float)spring_hertz;
 	def.dampingRatio = (float)spring_damping;
 	def.targetAngle = (float)target_angle;
+	def.maxSpringTorque = max_spring_torque > 0.0 ? (float)max_spring_torque : FLT_MAX;
 	return b3CreateRevoluteJoint(p_world, &def);
-}
-
-// The hinge's spring target as a rotation: about the joint frame's local Z,
-// the same axis the readout and the limits use.
-static Quaternion hinge_target_quat(double p_target_angle) {
-	return Quaternion(Vector3(0, 0, 1), p_target_angle);
 }
 
 void Box3DHingeJoint::apply_spring_state() {
 	if (!joint_live()) {
 		return;
 	}
-	const bool capped = spring_enabled && max_spring_torque > 0.0;
-	b3RevoluteJoint_EnableSpring(joint_id, spring_enabled && !capped);
-	if (!capped) {
-		destroy_cap_joint();
-		b3RevoluteJoint_SetSpringHertz(joint_id, (float)spring_hertz);
-		b3RevoluteJoint_SetSpringDampingRatio(joint_id, (float)spring_damping);
-		b3RevoluteJoint_SetTargetAngle(joint_id, (float)target_angle);
-		return;
-	}
-	if (cap_live()) {
-		update_cap_spring(spring_hertz, spring_damping, max_spring_torque);
-	} else {
-		create_cap_joint(spring_hertz, spring_damping, max_spring_torque, hinge_target_quat(target_angle));
-	}
+	// A hinge built before the native cap existed may still own a companion.
+	destroy_cap_joint();
+	b3RevoluteJoint_EnableSpring(joint_id, spring_enabled);
+	b3RevoluteJoint_SetSpringHertz(joint_id, (float)spring_hertz);
+	b3RevoluteJoint_SetSpringDampingRatio(joint_id, (float)spring_damping);
+	b3RevoluteJoint_SetTargetAngle(joint_id, (float)target_angle);
+	b3RevoluteJoint_SetMaxSpringTorque(joint_id, max_spring_torque > 0.0 ? (float)max_spring_torque : FLT_MAX);
 }
 
 void Box3DHingeJoint::collect_type_warnings(PackedStringArray &p_warnings) const {
@@ -703,15 +690,9 @@ void Box3DHingeJoint::set_target_angle(double p_v) {
 	bool changed = p_v != target_angle;
 	target_angle = p_v;
 	if (joint_live()) {
-		// The native target is written even while the cap owns the spring, so
-		// lifting the cap live resumes from the current target.
 		b3RevoluteJoint_SetTargetAngle(joint_id, (float)p_v);
 		if (changed) {
-			if (cap_live()) {
-				update_cap_target(hinge_target_quat(target_angle)); // wakes
-			} else {
-				wake_bodies();
-			}
+			wake_bodies();
 		}
 	}
 }

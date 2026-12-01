@@ -196,11 +196,9 @@ class Box3DHingeJoint : public Box3DJoint {
 	// Radians. The angle the spring drives toward, measured like the readout
 	// below: body B relative to body A about the hinge axis.
 	double target_angle = 0.0;
-	// N·m ceiling on the pose spring's torque; 0 (the default) is the native
-	// unclamped spring. A positive value re-seats the spring onto the base
-	// class's companion motor joint (the one solver spring with a clamp) —
-	// see cap_joint_id. The spring's own off-hinge-axis components are inert:
-	// the hinge constrains those axes rigidly, so their error is always zero.
+	// N·m ceiling on the pose spring's torque; 0 (the default) is unclamped.
+	// Native since upstream c49bcc6 (b3RevoluteJointDef.maxSpringTorque); the
+	// hinge used to borrow the companion motor joint for this.
 	double max_spring_torque = 0.0;
 
 protected:
@@ -210,9 +208,7 @@ protected:
 	JointType authored_type() const override { return JOINT_REVOLUTE; }
 	void collect_type_warnings(PackedStringArray &p_warnings) const override;
 	void on_joint_created() override { apply_spring_state(); }
-	// Seats the pose spring: native (uncapped) or the companion motor joint
-	// (capped). Every spring-affecting setter routes through here so the two
-	// seats can never be half-applied.
+	// Pushes every spring setting to the live joint in one place.
 	void apply_spring_state();
 
 public:
