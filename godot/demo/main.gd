@@ -81,6 +81,7 @@ const SAMPLES := {
 	},
 	"Gameplay": {
 		"Character Controller": "res://samples/character.tscn",
+		"Dynamic Mover": "res://samples/dynamic_mover.tscn",
 		"Contact Pit": "res://samples/contacts.tscn",
 		"Bowling": "res://samples/bowling.tscn",
 		"Capsule Plane": "res://samples/capsule_plane.tscn",
@@ -202,6 +203,7 @@ const DESCRIPTIONS := {
 	"Class Ring": "A ring of welded capsules with a heavy gem, spun on its rim. It needs a 960 Hz step to behave: at 60 Hz the contact patch cannot keep up with the rim and the ring never falls over properly.",
 	"Spinning Capsule": "A long capsule stood on its tip and spun about its own axis. With gyroscopic torque it falls over as a real one would; raise the tolerance until Box3D skips that torque and it balances like an impossible top.",
 	"Character Controller": "Upstream's mover on its full course: a capsule riding a spring suspension (the hover gap is the suspension, shown by the green ray) over ramps, stairs, platforms and a wave field with real holes. WASD moves, Shift sprints, Space jumps, C toggles velocity clipping, V shows the mover debug; the switch follows in third person. A gold plate dropping at x 10.5 and a toppling tree on the wave field pass straight through the mover, and a swept time of impact reports where and how hard they hit it.",
+	"Dynamic Mover": "Upstream's other character: a capsule that is a real dynamic body, held up by a pogo spring and driven by a mover joint, on upstream's full playground. It rides a rope bridge, moving platforms and a seesaw, shoves a sprung door and a big ball, gets swatted by the sweeper and collects gold gems. Step on the red plate and it blows the ball pit apart, drops 3072 skittles and launches the mover. WASD moves, Shift sprints, Ctrl walks, Space jumps, V shows the probe rays; the switch follows in third person.",
 	"Contact Pit": "Every peg reports its contacts, so each one flashes as a ball hits it. A steady rain of balls keeps the ricochets coming.",
 	"Bowling": "Ten pins and a rolling ball. Shoot more balls down the lane with F or reset to re-rack.",
 	"Capsule Plane": "The character mover taken apart: the green capsule's collision planes against the box are gathered and drawn every step, and Activate runs the plane solver once to push it back out. Drag the capsule into the box with the left mouse and solve again.",
@@ -296,6 +298,7 @@ const USE_CASES := {
 	"Class Ring": "Tuning the step rate for fast-spinning props like coins and wheels",
 	"Spinning Capsule": "Keeping spinning poles, bats and thrown sticks from balancing in ways real ones cannot",
 	"Character Controller": "Player and NPC movement that walks, climbs steps and shoves props",
+	"Dynamic Mover": "A player that gets knocked around, rides anything it stands on and pushes props with real force",
 	"Contact Pit": "Sound, sparks and score fired off every time something is hit",
 	"Bowling": "Bowling, skittles and knock-down mini games",
 	"Capsule Plane": "Building your own character controller from the same collide and solve steps the built-in one uses",

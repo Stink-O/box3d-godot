@@ -125,6 +125,7 @@ func _ready() -> void:
 	await _test_motion_lock_joint_sample()
 	await _test_mover_joint()
 	await _test_dynamic_character()
+	await _test_dynamic_mover_sample()
 	await _test_fixed_rotation_sample()
 	await _test_rolling_resistance_sample()
 	await _test_move_events_sample()
@@ -6996,6 +6997,37 @@ func _test_dynamic_character() -> void:
 	c.launch()
 	_check("Box3DDynamicCharacter refuses to jump in the air", not c.jump())
 	world.free()
+
+
+## Dynamic Mover (sample_character.cpp:846-1874): walked through the ball pit
+## onto the red plate, the mover's weight bottoms the slider (its motor holds
+## only half that weight), which fires the blast once, launches the mover high
+## into the air and wakes the sleeping skittles. The pyramid is dialled to 0
+## to keep this short; it plays no part here.
+func _test_dynamic_mover_sample() -> void:
+	var inst: Node = (load("res://samples/dynamic_mover.tscn") as PackedScene).instantiate()
+	inst.set_sample_size("pyramid", 0)
+	add_child(inst)
+	var mover: Box3DDynamicCharacter = inst.get_node("Box3DWorld/Mover")
+	await get_tree().physics_frame
+	mover.teleport(Transform3D(Basis(), Vector3(0.0, 1.5, 22.0)))
+	mover.move_input = Vector3(0, 0, 1)
+	var peak := 0.0
+	for i in range(150):
+		await get_tree().physics_frame
+		if mover.global_position.z > 26.5 and inst.plate_fired == 0:
+			mover.move_input = Vector3.ZERO
+		if inst.plate_fired > 0:
+			peak = maxf(peak, mover.global_position.y)
+	var awake := 0
+	for c in inst.get_node("Box3DWorld/Skittles").get_children():
+		if (c as Box3DBody).is_awake():
+			awake += 1
+	_check("Dynamic Mover: stepping on the plate fires it %d time(s), launches the mover to %.1f m and wakes %d skittles"
+			% [inst.plate_fired, peak, awake],
+		inst.plate_fired == 1 and peak > 8.0 and awake > 1000)
+	inst.queue_free()
+	await get_tree().physics_frame
 
 
 ## Fixed Rotation (sample_bodies.cpp:1242-1289): the rotation-locked capsule
