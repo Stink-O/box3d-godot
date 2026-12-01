@@ -14,6 +14,7 @@
 #include "gfx/debug_adapter.h"
 #include "gfx/keycodes.h"
 #include "gfx/renderer.h"
+#include "gfx/text.h"
 #include "host/gui.h"
 #include "sample.h"
 #include "sokol_app.h"
@@ -48,6 +49,7 @@ static SampleContext s_context;
 static int s_frame = 0;
 static int s_frameLimit = -1;
 static int s_sampleOverride = -1;
+static bool s_openReplay = false;
 static int s_exitCode = 0;
 
 static int CompareSamples( const void* a, const void* b )
@@ -134,6 +136,12 @@ static void OnInit( void )
 		index = s_sampleOverride;
 	}
 
+	// Resolved here rather than at parse time because sorting moves the slot.
+	if ( s_openReplay && g_replayIndex >= 0 )
+	{
+		index = g_replayIndex;
+	}
+
 	SelectSample( &s_context, index, false );
 }
 
@@ -160,6 +168,17 @@ static void OnEvent( const sapp_event* e )
 		s_context.camera.OnEvent( e );
 	}
 
+	// Releases go to the key table even when the UI captures them. Otherwise Ctrl let go
+	// while the Ctrl+O picker is open stays down in the next sample.
+	if ( e->type == SAPP_EVENTTYPE_KEY_UP )
+	{
+		SetKeyDown( e->key_code, false );
+	}
+	else if ( e->type == SAPP_EVENTTYPE_UNFOCUSED )
+	{
+		ClearKeysDown();
+	}
+
 	if ( uiCaptured )
 	{
 		return;
@@ -181,7 +200,18 @@ static void OnEvent( const sapp_event* e )
 				switch ( e->key_code )
 				{
 					case SAPP_KEYCODE_TAB:
-						s_context.showUI = !s_context.showUI;
+						if ( mods & SAPP_MODIFIER_SHIFT )
+						{
+							bool hide = s_context.showUI || s_context.showText;
+							s_context.showUI = !hide;
+							s_context.showText = !hide;
+						}
+						else
+						{
+							// Plain Tab also restores text so it always leads back to the full view
+							s_context.showUI = !s_context.showUI;
+							s_context.showText = true;
+						}
 						break;
 
 					case SAPP_KEYCODE_ESCAPE:
@@ -265,10 +295,6 @@ static void OnEvent( const sapp_event* e )
 						break;
 				}
 			}
-			break;
-
-		case SAPP_EVENTTYPE_KEY_UP:
-			SetKeyDown( e->key_code, false );
 			break;
 
 		case SAPP_EVENTTYPE_CHAR:
@@ -406,6 +432,12 @@ static void OnFrame( void )
 	s_context.sample->Step();
 	s_context.sample->Render();
 
+	// Before RenderFrame so world labels drop too
+	if ( s_context.showText == false )
+	{
+		ResetTextArena();
+	}
+
 	FrameInput fi{};
 	fi.view = camera.View();
 	fi.viewInv = camera.ViewInverse();
@@ -510,11 +542,8 @@ static sapp_desc BuildAppDesc( int argc, char** argv )
 		{
 			const char* path = argv[++i];
 
-			if ( g_replayIndex >= 0 )
-			{
-				snprintf( s_context.replayFile, sizeof( s_context.replayFile ), "%s", path );
-				s_sampleOverride = g_replayIndex;
-			}
+			snprintf( s_context.replayFile, sizeof( s_context.replayFile ), "%s", path );
+			s_openReplay = true;
 		}
 		else if ( strcmp( argv[i], "--zup" ) == 0 )
 		{

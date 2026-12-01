@@ -49,8 +49,10 @@ set(BOX3D_SOURCE_FILES
 	math_internal.h
 	mesh_contact.c
 	mesh.c
+	motion_lock_joint.c
 	motor_joint.c
 	mover.c
+	mover_joint.c
 	name_cache.c
 	name_cache.h
 	parallel_for.c
@@ -59,6 +61,7 @@ set(BOX3D_SOURCE_FILES
 	physics_world.c
 	physics_world.h
 	platform.h
+	pogo_joint.c
 	prismatic_joint.c
 	qsort.h
 	rapidhash.h
@@ -90,6 +93,7 @@ set(BOX3D_SOURCE_FILES
 	table.c
 	table.h
 	timer.c
+	tire_joint.c
 	triangle_manifold.c
 	types.c
 	verstable.h
