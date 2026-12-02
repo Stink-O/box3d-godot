@@ -693,12 +693,13 @@ func _skittle_mesh(points: PackedVector3Array, sides: int) -> ArrayMesh:
 			var b := points[3 * n + ring]
 			var c := points[3 * n + ring + 1]
 			var d := points[3 * i + ring + 1]
-			st.add_vertex(a); st.add_vertex(c); st.add_vertex(b)
-			st.add_vertex(a); st.add_vertex(d); st.add_vertex(c)
+			# Godot's front faces wind clockwise as seen from outside.
+			st.add_vertex(a); st.add_vertex(b); st.add_vertex(c)
+			st.add_vertex(a); st.add_vertex(c); st.add_vertex(d)
 		var top := Vector3(0.0, points[2].y, 0.0)
 		var bottom := Vector3(0.0, points[0].y, 0.0)
-		st.add_vertex(top); st.add_vertex(points[3 * n + 2]); st.add_vertex(points[3 * i + 2])
-		st.add_vertex(bottom); st.add_vertex(points[3 * i]); st.add_vertex(points[3 * n])
+		st.add_vertex(top); st.add_vertex(points[3 * i + 2]); st.add_vertex(points[3 * n + 2])
+		st.add_vertex(bottom); st.add_vertex(points[3 * n]); st.add_vertex(points[3 * i])
 	st.generate_normals()
 	return st.commit()
 
