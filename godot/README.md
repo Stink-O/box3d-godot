@@ -25,8 +25,9 @@ which does the same thing for Unity via P/Invoke.
 | `Box3DWorld` | `Node3D` | Owns a Box3D simulation. Steps automatically every physics frame. |
 | `Box3DBody` | `Node3D` | A rigid body simulated by the nearest `Box3DWorld` ancestor. |
 | `Box3DCharacterBody` | `Node3D` | A kinematic capsule controller with `move_and_slide`. See [Character controller](#character-controller). |
+| `Box3DDynamicCharacter` | `Box3DBody` | A character that is a real dynamic capsule on a pogo spring: climbs steps, rides platforms, gets pushed. Set `move_input`, call `jump()`. See [Character controller](#character-controller). |
 | `Box3DCollisionShape` | `Node3D` | An extra shape for a compound `Box3DBody` (add as a child). |
-| `Box3DHingeJoint`, `Box3DSliderJoint`, `Box3DDistanceJoint`, `Box3DBallJoint`, `Box3DFixedJoint`, `Box3DMotorJoint`, `Box3DWheelJoint`, `Box3DParallelJoint`, `Box3DFilterJoint` | `Node3D` | Constraints connecting two bodies. See [Joints](#joints). |
+| `Box3DHingeJoint`, `Box3DSliderJoint`, `Box3DDistanceJoint`, `Box3DBallJoint`, `Box3DFixedJoint`, `Box3DMotorJoint`, `Box3DWheelJoint`, `Box3DParallelJoint`, `Box3DFilterJoint`, `Box3DMotionLockJoint`, `Box3DMoverJoint` | `Node3D` | Constraints connecting two bodies. See [Joints](#joints). |
 
 A `Box3DBody` finds the closest `Box3DWorld` above it in the tree, so you just
 nest bodies (with a `MeshInstance3D` child for visuals) under a world.
@@ -186,6 +187,18 @@ func _physics_process(delta):
 `move_and_slide(velocity, delta)` moves the capsule by `velocity * delta`,
 sliding it along and stopping it at world geometry (via `b3World_CollideMover`
 + `b3SolvePlanes`), and returns the actual resulting velocity.
+
+`Box3DDynamicCharacter` is the other option: a dynamic capsule body (it
+extends `Box3DBody`) driven by Box3D's mover and pogo joints, so it is part
+of the simulation, pushes and is pushed:
+
+```gdscript
+func _physics_process(_delta):
+    var input := Input.get_vector("left", "right", "forward", "back")
+    $Box3DDynamicCharacter.move_input = Vector3(input.x, 0.0, input.y)
+    if Input.is_action_just_pressed("jump"):
+        $Box3DDynamicCharacter.jump()
+```
 
 ## Quick start (GDScript)
 

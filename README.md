@@ -25,7 +25,7 @@ upstream engine sources are unchanged; everything Godot-specific lives in
 > production dependency.
 
 **Contents:** [Features](#features) ·
-[New in 0.6.0](#new-in-060) ·
+[New in 0.7.0](#new-in-070) ·
 [Changelog](godot/CHANGELOG.md) ·
 [Browser demo](#try-it-in-a-browser-first) ·
 [Getting started](#getting-started) ·
@@ -34,12 +34,13 @@ upstream engine sources are unchanged; everything Godot-specific lives in
 
 ## Features
 
-- **Near-complete API parity with upstream Box3D** across 21 documented
+- **Near-complete API parity with upstream Box3D** across 24 documented
   classes: worlds; static/kinematic/dynamic bodies;
   box/sphere/capsule/cylinder/cone/convex-hull/triangle-mesh/height-field
-  colliders; nine joints (hinge, slider, distance, ball, fixed, motor, wheel,
-  parallel, filter); contact and sensor events; ray/shape/overlap queries; a
-  character controller with spring suspension; continuous collision; recording
+  colliders; eleven joints (hinge, slider, distance, ball, fixed, motor, wheel,
+  parallel, filter, motion lock, mover); contact and sensor events;
+  ray/shape/overlap queries; two character controllers (a kinematic mover
+  and a fully dynamic one); continuous collision; recording
   and replay; and live solver tuning. The gaps are deliberate and documented:
   upstream's external task-system hooks stay unbound for thread-safety, and
   the raw solver callbacks ship as the `Box3DContactRules` data table instead
@@ -62,39 +63,42 @@ upstream engine sources are unchanged; everything Godot-specific lives in
   Vulkan, with touch controls and a mobile-scaled UI. Toolchain walkthrough:
   [`godot/ANDROID_BUILD.md`](godot/ANDROID_BUILD.md).
 
-## New in 0.6.0
+## New in 0.7.0
 
-- **Old recordings no longer load.** Upstream added a world setting to the
-  snapshot and recording formats, so `.b3rec` files made with 0.5.0 or
-  earlier are refused. Record them again. This is why the version jumps to
-  0.6.0.
-- **Upstream synced** through Erin's solver and joint rework, contact
-  manifold fixes, and gyroscopic torque that is now skipped on near-spherical
-  bodies. The new `Box3DWorld.isotropic_inertia_tolerance` (default 0.2)
-  sets how close to a sphere a body must be for that.
-- **New bindings:**
-  - `Box3DBody`: `safety_factor`, `start_asleep`, `get_min_extent()` /
-    `get_max_extent()`, `cast_shape()` / `overlaps_shape()` with any proxy
-    plus `max_fraction` and `can_encroach`, `collide_mover()` and
-    `time_of_impact_mover()`.
-  - `Box3DWorld`: `collide_mover()` and `get_move_events()`.
-  - `Box3DCollision`: `solve_planes()` and `clip_vector()`, the character
-    plane solver on its own.
-  - `Box3DJoint.is_awake()` and `Box3DCollisionShape.get_contacts()`.
-- **`step(0)` now runs collision and events without solving**, as upstream
-  defines a zero time step. Negative, NaN and infinite steps are refused
-  instead of corrupting body positions.
-- **14 new samples:** Safety Factor, Spinning Capsule, Body Cast, Capsule
-  Plane, Mover Overlap, Breakable Joints, Card House, Arch, Ragdoll Pile,
-  Lock Mixing, Fixed Rotation, Rolling Resistance, Body Move Events and Rope
-  Bridge. Character Controller gains upstream's falling plate and tree.
-- **A refreshed demo:** a grid floor that runs to the horizon, a new UI
-  theme, Settings split into Sample, Physics, View and Tools tabs, and Rec /
-  Replay on the top bar (F2 and F3).
-- Fixes: the length scale project setting now shows without Advanced
-  Settings ([#6](https://github.com/Stink-O/box3d-godot/issues/6), thanks
-  Chailotl), and switching Compare Engines to Jolt or Godot Physics no longer
-  logs a script error on most samples.
+- **Old recordings no longer load.** Upstream bumped the snapshot and
+  recording formats when it removed per-body motion locks, so `.b3rec` files
+  made with 0.6.0 or earlier are refused. Record them again. This is why the
+  version jumps to 0.7.0.
+- **Upstream synced** to c49bcc6: the dynamic mover, motion locks as a
+  joint, mover/pogo/tire joints, ghost-collision reduction on meshes, the
+  pull-model task API, vehicle tech and many fixes.
+- **`Box3DDynamicCharacter`**, upstream's new character controller: a real
+  dynamic capsule body that walks on a pogo spring, so it climbs steps,
+  rides platforms, gets pushed and pushes back. Set `move_input`, call
+  `jump()`.
+- **New joints:** `Box3DMotionLockJoint` (lock a body to the world or another
+  body along chosen axes, including 2D motion) and `Box3DMoverJoint` (drive a
+  body to a target velocity with a force cap).
+- **Body locks changed underneath.** `lock_linear_*` / `lock_angular_*` keep
+  working, but Box3D now implements them as fixed rotation plus a motion lock
+  joint. Linear locks now hold a position (the old ones only stopped
+  velocity), and locking exactly one rotation axis is no longer supported
+  (it warns and is ignored).
+- `Box3DHingeJoint.max_spring_torque` now uses Box3D's own spring cap
+  instead of a hidden helper joint.
+- `Box3DCollision.collide_triangle_and_hull()` ignores `triangle_flags`
+  (upstream dropped them).
+- **14 new samples:** Dynamic Mover (upstream's full playground for the new
+  character), Raycast Vehicle, Motion Lock Joint, Locked Joints, Far Motion
+  Lock, Translation Locked Platform, Spherical Motor Frame, Bollard Twist
+  Spring, Hinge Joint Motors, Bricard Linkage, Turning Platform, Rolling
+  Deck, Bullet Thin Plate and Wedged Sphere.
+- **Smoother motion on fast screens.** Labels, wheels, ropes and debug lines
+  in the demo no longer trail a ghost behind the bodies they follow on
+  120 Hz+ displays, and the demo's physics jitter fix is off as Godot
+  advises with interpolation. `Box3DWorld` now warns in the Scene dock when a
+  project's settings would make bodies judder, and the addon README explains
+  the fix for your own followers.
 
 Earlier releases: see the [changelog](godot/CHANGELOG.md).
 

@@ -5,14 +5,12 @@ assets and its full notes are on the
 [releases page](https://github.com/Stink-O/box3d-godot/releases);
 releases before 0.4.2 are listed only there.
 
-## Unreleased (planned 0.7.0)
+## 0.7.0 (2026-12-08)
 
-Draft for the next release; the release commit dates it and copies it into
-the README.
-
-- **Old recordings no longer load again.** Upstream bumped the snapshot
-  (12) and recording (8.11) formats when it removed per-body motion locks,
-  so `.b3rec` files made with 0.6.0 or earlier are refused. Hence 0.7.0.
+- **Old recordings no longer load.** Upstream bumped the snapshot and
+  recording formats when it removed per-body motion locks, so `.b3rec` files
+  made with 0.6.0 or earlier are refused. Record them again. This is why the
+  version jumps to 0.7.0.
 - **Upstream synced** to c49bcc6: the dynamic mover, motion locks as a
   joint, mover/pogo/tire joints, ghost-collision reduction on meshes, the
   pull-model task API, vehicle tech and many fixes.
@@ -37,6 +35,12 @@ the README.
   Lock, Translation Locked Platform, Spherical Motor Frame, Bollard Twist
   Spring, Hinge Joint Motors, Bricard Linkage, Turning Platform, Rolling
   Deck, Bullet Thin Plate and Wedged Sphere.
+- **Smoother motion on fast screens.** Labels, wheels, ropes and debug lines
+  in the demo no longer trail a ghost behind the bodies they follow on
+  120 Hz+ displays, and the demo's physics jitter fix is off as Godot
+  advises with interpolation. `Box3DWorld` now warns in the Scene dock when a
+  project's settings would make bodies judder, and the addon README explains
+  the fix for your own followers.
 
 ## 0.6.0 (2026-10-23)
 
