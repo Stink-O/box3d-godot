@@ -521,6 +521,27 @@ PackedStringArray Box3DWorld::_get_configuration_warnings() const {
 			break;
 		}
 	}
+	// Smooth motion. Bodies move in physics ticks (60 Hz by default); without
+	// physics interpolation every moving body is drawn tick-stepped, which on
+	// a 120 Hz+ screen reads as judder and a ghost trailing the motion. With
+	// it on, a non-zero jitter fix skews tick timing and brings the hops back.
+	if (ProjectSettings *ps = ProjectSettings::get_singleton()) {
+		const bool interp = (bool)ps->get_setting("physics/common/physics_interpolation", false);
+		const double jitter = (double)ps->get_setting("physics/common/physics_jitter_fix", 0.5);
+		if (!interp) {
+			warnings.push_back(
+					"Physics interpolation is off, so moving bodies are drawn in 60 Hz "
+					"steps and look juddery or ghosted on high refresh rate screens.\n"
+					"Turn on Project Settings > Physics > Common > Physics Interpolation "
+					"(and set Physics Jitter Fix to 0).");
+		} else if (jitter > 0.0) {
+			warnings.push_back(
+					"Physics Jitter Fix is not 0 while physics interpolation is on. It "
+					"skews physics tick timing, so moving bodies hop and leave ghost "
+					"trails on high refresh rate screens.\nSet Project Settings > "
+					"Physics > Common > Physics Jitter Fix to 0.");
+		}
+	}
 	if (!auto_step) {
 		warnings.push_back(
 				"Auto Step is off, so this world never advances on its own and the "
