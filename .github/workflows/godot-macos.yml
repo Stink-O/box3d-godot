@@ -24,11 +24,13 @@ on:
 env:
   # Floors, not targets: the counts only ratchet upward (see CLAUDE.md).
   # [samples] is re-derived from samples/*.tscn below, so only [test] is here.
-  MIN_TEST_LINES: 842
+  MIN_TEST_LINES: 875
 
 jobs:
   macos:
-    runs-on: macos-latest  # Apple Silicon
+    # Pinned: macos-latest went unschedulable for the 0.7.0 release (GitHub
+    # never acquired an arm64 runner three times running).
+    runs-on: macos-15  # Apple Silicon
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
