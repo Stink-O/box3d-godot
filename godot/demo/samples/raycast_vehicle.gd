@@ -121,6 +121,7 @@ func _ready() -> void:
 		cyl.radial_segments = 12
 		v.mesh = cyl
 		v.material_override = tyre_mat
+		RenderPose.per_frame(v)
 		add_child(v)
 		_wheel_visuals.append(v)
 
@@ -128,6 +129,7 @@ func _ready() -> void:
 	_speedo.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_speedo.font_size = 48
 	_speedo.outline_size = 12
+	RenderPose.per_frame(_speedo)
 	add_child(_speedo)
 
 
@@ -269,7 +271,10 @@ func _update_wheel(wheel: Dictionary, xf: Transform3D, time_step: float, acceler
 
 
 func _process(_delta: float) -> void:
-	var xf := _chassis.global_transform
+	# Drawn from the chassis' rendered pose, or the wheels would hop at tick
+	# rate against the smoothly drawn body. The suspension lengths are
+	# per-tick, which is how far the springs really are.
+	var xf := RenderPose.of(_chassis)
 	var down := -xf.basis.y
 	# CylinderMesh runs along Y; this turns it onto the axle, the chassis' Z.
 	var cylinder_to_axle := Basis(Vector3.RIGHT, 0.5 * PI)
@@ -281,4 +286,4 @@ func _process(_delta: float) -> void:
 		var b := xf.basis * Basis(Vector3.UP, steer) * Basis(Vector3.BACK, float(wheel["spin_angle"])) * cylinder_to_axle
 		_wheel_visuals[i].global_transform = Transform3D(b, center)
 	_speedo.text = "%.1f m/s" % forward_speed()
-	_speedo.global_position = _chassis.global_position + Vector3(0, 1.9, 0)
+	_speedo.global_position = xf.origin + Vector3(0, 1.9, 0)

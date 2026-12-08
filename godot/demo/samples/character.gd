@@ -566,13 +566,14 @@ func _build_hud() -> void:
 	_hud.outline_size = 8
 	_hud.modulate = Color(0.85, 0.95, 1.0)
 	_hud.no_depth_test = true
+	RenderPose.per_frame(_hud)
 	add_child(_hud)
 
 
 func _update_hud() -> void:
 	var pos := _char.global_position
 	var horizontal := Vector2(_velocity.x, _velocity.z).length()
-	_hud.global_position = pos + Vector3(0, 1.25, 0)
+	_hud.global_position = RenderPose.origin(_char) + Vector3(0, 1.25, 0)
 	_hud.text = "pos %.2f %.2f %.2f\nspeed %.2f m/s   vertical %.2f\non ground: %s   sprint: %s\nclip velocity (C): %s   debug (V): %s" % [
 			pos.x, pos.y, pos.z, horizontal, _velocity.y,
 			"yes" if _on_ground else "no", "yes" if _sprint else "no",
@@ -600,21 +601,24 @@ func _draw_overlay() -> void:
 	if not _show_debug:
 		return
 	_overlay.surface_begin(Mesh.PRIMITIVE_LINES)
+	# Everything here was recorded at the mover's physics pose; carry it to
+	# where the mover is drawn this frame so the lines stay on it.
+	var lag := RenderPose.lag(_char)
 
 	_overlay.surface_set_color(Color(0.2, 0.9, 0.3) if _pogo_grounded else Color(0.6, 0.6, 0.6))
-	_overlay.surface_add_vertex(_pogo_from)
-	_overlay.surface_add_vertex(_pogo_to)
+	_overlay.surface_add_vertex(_pogo_from + lag)
+	_overlay.surface_add_vertex(_pogo_to + lag)
 
 	_overlay.surface_set_color(Color(0.7, 0.4, 0.95))
-	_overlay.surface_add_vertex(_char.global_position)
-	_overlay.surface_add_vertex(_char.global_position + _velocity)
+	_overlay.surface_add_vertex(_char.global_position + lag)
+	_overlay.surface_add_vertex(_char.global_position + lag + _velocity)
 
 	_overlay.surface_set_color(Color(0.95, 0.9, 0.2))
 	for contact in _char.get_last_collisions():
 		var point: Vector3 = contact["position"]
 		var normal: Vector3 = contact["normal"]
-		_overlay.surface_add_vertex(point)
-		_overlay.surface_add_vertex(point + 0.25 * normal)
+		_overlay.surface_add_vertex(point + lag)
+		_overlay.surface_add_vertex(point + lag + 0.25 * normal)
 	_overlay.surface_end()
 
 

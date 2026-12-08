@@ -34,13 +34,14 @@ func _ready() -> void:
 		mesh.height = 1.0  # scaled to the live length each frame
 		mi.mesh = mesh
 		mi.material_override = mat
+		RenderPose.per_frame(mi)
 		add_child(mi)
 		_rods.append([mi, (joint as Node3D).global_position, ball])
 
 
 func _process(_delta: float) -> void:
 	for r in _rods:
-		_place_rod(r[0], r[1], (r[2] as Box3DBody).global_position)
+		_place_rod(r[0], r[1], RenderPose.origin(r[2] as Box3DBody))
 
 
 func _place_rod(mi: MeshInstance3D, a: Vector3, b: Vector3) -> void:

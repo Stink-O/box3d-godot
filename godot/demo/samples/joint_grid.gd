@@ -148,6 +148,7 @@ func _build_multimesh() -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "GridVisual"
 	mmi.multimesh = _mm
+	RenderPose.per_frame(mmi)
 	add_child(mmi)
 
 
@@ -155,7 +156,7 @@ func _process(_delta: float) -> void:
 	if _mm == null:
 		return
 	for i in _bodies.size():
-		_mm.set_instance_transform(i, _bodies[i].global_transform)
+		_mm.set_instance_transform(i, RenderPose.of(_bodies[i]))
 
 
 ## F-042: the grid's spheres carry no visual of their own, so the replay sidecar

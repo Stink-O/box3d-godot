@@ -81,9 +81,13 @@ func _physics_process(_delta: float) -> void:
 		joint.target_steering_angle = MAX_STEER * steer
 
 
+func _ready() -> void:
+	RenderPose.per_frame(_speedo)
+
+
 func _process(_delta: float) -> void:
 	# Speed along the nose (+X), floating above the car — upstream draws the
 	# same readout as screen text.
 	var speed: float = _chassis.get_linear_velocity().dot(_chassis.global_transform.basis.x)
 	_speedo.text = "%.1f m/s" % speed
-	_speedo.global_position = _chassis.global_position + Vector3(0, 1.9, 0)
+	_speedo.global_position = RenderPose.origin(_chassis) + Vector3(0, 1.9, 0)

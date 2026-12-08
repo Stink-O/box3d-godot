@@ -305,6 +305,7 @@ func _rope_between(a: Box3DBody, pa: Vector3, b: Box3DBody, pb: Vector3, length:
 	cylinder.rings = 1
 	var visual := _mesh_instance(cylinder, _rope)
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	RenderPose.per_frame(visual)
 	_bridge.add_child(visual)
 	_ropes.append([joint, a, local_a, b, local_b, visual])
 
@@ -438,8 +439,8 @@ func _process(_delta: float) -> void:
 		var b: Box3DBody = r[3]
 		if not is_instance_valid(visual) or not is_instance_valid(a) or not is_instance_valid(b):
 			continue
-		var pa: Vector3 = a.global_transform * (r[2] as Vector3)
-		var pb: Vector3 = b.global_transform * (r[4] as Vector3)
+		var pa: Vector3 = RenderPose.of(a) * (r[2] as Vector3)
+		var pb: Vector3 = RenderPose.of(b) * (r[4] as Vector3)
 		var d := pb - pa
 		var span := d.length()
 		if span < 1e-4:

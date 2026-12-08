@@ -674,6 +674,7 @@ func _build_skittles() -> void:
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "SkittleMesh"
 	mmi.multimesh = _skittle_mm
+	RenderPose.per_frame(mmi)  # instances are written every frame from rendered poses
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.5
@@ -709,7 +710,7 @@ func _update_skittles() -> void:
 	if plate_fired == 0 and not _any_skittle_awake():
 		return
 	for i in _skittles.size():
-		_skittle_mm.set_instance_transform(i, _skittles[i].global_transform)
+		_skittle_mm.set_instance_transform(i, RenderPose.of(_skittles[i]))
 
 
 ## Shell shots can wake the cloud before the plate does. A cheap probe: the
@@ -838,12 +839,13 @@ func _build_hud() -> void:
 	_hud.outline_size = 8
 	_hud.modulate = Color(0.85, 0.95, 1.0)
 	_hud.no_depth_test = true
+	RenderPose.per_frame(_hud)
 	add_child(_hud)
 
 
 func _update_hud() -> void:
 	var normal_y := _mover.get_ground_normal().y
-	_hud.global_position = _mover.global_position + Vector3(0.0, 1.3, 0.0)
+	_hud.global_position = RenderPose.origin(_mover) + Vector3(0.0, 1.3, 0.0)
 	_hud.text = "on ground %d, walkable %d, normal y %.2f\npogo length %.2f / %.2f\ngems %d / %d   probes (V): %s" % [
 			int(_mover.is_on_ground()), int(_mover.is_on_walkable_ground()), normal_y,
 			_mover.get_pogo_length(), _mover.pogo_rest_length,
@@ -873,13 +875,16 @@ func _draw_overlay() -> void:
 	if probes.is_empty():
 		return
 	_overlay.surface_begin(Mesh.PRIMITIVE_LINES)
+	# The probes were cast from the mover's physics pose; draw them where the
+	# mover is drawn this frame.
+	var lag := RenderPose.lag(_mover)
 	for probe: Dictionary in probes:
 		var color := Color.GRAY
 		if probe["hit"]:
 			color = Color.GREEN if probe["selected"] else Color.YELLOW
 		_overlay.surface_set_color(color)
-		_overlay.surface_add_vertex(probe["origin"])
-		_overlay.surface_add_vertex(probe["end"])
+		_overlay.surface_add_vertex(probe["origin"] + lag)
+		_overlay.surface_add_vertex(probe["end"] + lag)
 	_overlay.surface_end()
 
 

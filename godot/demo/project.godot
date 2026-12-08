@@ -52,6 +52,11 @@ window/handheld/orientation=4
 [physics]
 
 common/physics_interpolation=true
+; With interpolation on, the jitter fix must be off (Godot's own advice). At
+; its 0.5 default it nudges physics tick timing toward frame timing, which
+; makes the interpolation fraction uneven, so moving bodies hop and leave
+; ghost trails on 120 Hz and faster screens.
+common/physics_jitter_fix=0.0
 ; Jolt's default caps are far below the Huge Pyramid's 16,290 blocks: bodies
 ; past max_bodies (10240) are silently never created, which left the top half
 ; of the pyramid frozen in the air while the bottom half collapsed. Only read
